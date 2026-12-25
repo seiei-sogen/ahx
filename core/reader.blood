@@ -1,0 +1,88 @@
+namespace ahx
+
+/// リーダーが知る必要のある、ブロックの文脈。
+@derive(Copy, Eq) priv enum Ctx { Boundary, Para, Listing, Comment }
+
+@derive(std.Json) pub struct Block { lines: Vec<str>, name: str }
+
+@derive(std.Json) pub struct Doc {
+    blocks: Vec<Block>
+    over: bool            // 予算に収まらない include があった
+}
+
+priv struct State {
+    attrs: Set<str>
+    conds: Vec<bool>      // 開いている ifdef の真偽。内側が末尾
+    ctx: Ctx
+    blocks: Vec<Block>
+    over: bool
+}
+
+/// `include` 先を読む。実行時はファイル、テストではメモリ上の表を渡す。
+pub service Files { fn read(path: str) -> Option<Vec<str>> }
+
+priv fn between(pre: str, post: str, l: str) -> Option<str> {
+    if l.starts_with(pre) && l.ends_with(post) && pre.len() + post.len() < l.len() {
+        .Some(l[pre.len()..l.len() - post.len()].clone())
+    } else { .None }
+}
+
+priv fn State.start(mut st: State, ctx: Ctx, name: str, move lines: Vec<str>) {
+    st.ctx = ctx
+    st.blocks.push(Block { lines, name: name.clone() })
+}
+
+priv fn State.push(mut st: State, l: str) {
+    let last = st.blocks.len() - 1
+    st.blocks[last].lines.push(l.clone())
+}
+
+/// 段落の途中でもブロックを始める行なら、始めて true を返す。
+priv fn State.fence(mut st: State, l: str) -> bool {
+    if l == "----" { st.start(.Listing, "listing", []); return true }
+    if l == "////" { st.ctx = .Comment; return true }
+    false
+}
+
+/// ブロックパーサー。1行で状態を1歩進める。
+priv fn State.feed(mut st: State, l: str) {
+    match st.ctx {
+        .Listing => { if l == "----" { st.ctx = .Boundary } else { st.push(l) } }
+        .Comment => { if l == "////" { st.ctx = .Boundary } }
+        .Para => { if l == "" { st.ctx = .Boundary } else if !st.fence(l) { st.push(l) } }
+        .Boundary => {
+            if l == "" || st.fence(l) { return }
+            if between(":!", ":", l) is .Some(a) { let _ = st.attrs.remove(a); return }
+            if between(":", ":", l) is .Some(a) { let _ = st.attrs.insert(a); return }
+            st.start(.Para, "paragraph", [l.clone()])
+        }
+    }
+}
+
+/// 文書全体を読む。`budget` は `include` で足してよい行数の合計。
+pub fn parse(move doc: Vec<str>, budget: u64) -> Doc needs { Files } {
+    let st = State { attrs: Set.new(), conds: [], ctx: .Boundary, blocks: [], over: false }
+    let left = budget
+    let todo = move doc
+    while todo.len() > 0 && todo[todo.len() - 1] == "" { let _ = todo.pop() ?? "" }  // 末尾の空行は捨てる
+    todo.reverse()
+    while (try todo.pop()) is .Ok(l) {
+        if st.ctx == .Comment { st.feed(l); continue }
+        if between("ifdef::", "[]", l) is .Some(a) { st.conds.push(st.attrs.contains(a)); continue }
+        if l == "endif::[]" { let _ = st.conds.pop() ?? true; continue }
+        if st.conds.contains(false) { continue }
+        if between("include::", "[]", l) is .Some(path) {
+            if Files.read(path) is .Some(body) {
+                if body.len() <= left {
+                    left -= body.len()
+                    body.reverse()
+                    todo.append_move(move body)
+                    continue
+                }
+                st.over = true
+            }
+        }
+        st.feed(l)
+    }
+    Doc { blocks: move st.blocks, over: st.over }
+}

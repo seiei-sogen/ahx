@@ -1,2 +1,7 @@
-# レビュー用の worktree(スキル pipe の工程4と11で作られる)
+.blood/
+.lake/
+/ahx
+/*.jsonl
+/*.tsv
+
 /.claude/worktrees/

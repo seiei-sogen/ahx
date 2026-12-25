@@ -2,7 +2,7 @@
 
 AsciiDoc の文書を HTML に変換するプログラム。[Asciidoctor](https://asciidoctor.org/)(Ruby 製)と同じ結果を出すことを目標に、本体を [Blood](https://github.com/anomalyco/blood) で、動作の仕様と証明を [Lean 4](https://lean-lang.org/) で書く。
 
-> **計画段階。** 実装はまだない。この README の前半は計画、後半は最初の一歩を手元で動かす [walkthrough](#walkthrough) である。本文の数値と動作は、2026年12月に Blood 0.0.22、Lean 4.35.0、Asciidoctor 2.0.26 で確かめた。
+> **計画段階。** 動くのは、リーダーの小さな試作だけである。この README の前半は計画、後半はその試作を手元で動かす [walkthrough](#walkthrough) である。本文の数値と動作は、2026年12月に Blood 0.0.22、Lean 4.35.0、Asciidoctor 2.0.26 で確かめた。
 
 ## 進め方
 
@@ -15,6 +15,8 @@ Blood のコードを Lean で直接証明する手段は、いまのところ�
 | モデルの定理 | 処理が終わらない、出力が膨れ上がる、エスケープが漏れる | 本体の間違い、AsciiDoc の誤解 |
 | モデルと Blood の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
 | モデルと Asciidoctor の比較 | AsciiDoc の誤解 | 比べていない文書での誤解 |
+
+[`check.sh`](check.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `check.sh` を動かし、続けて [`walkthrough.rb`](walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
 
 ほかの方法も検討した。
 
@@ -95,9 +97,14 @@ ahx の規則は「上の行で定義した文書属性はどこからでも見�
 
 ```text
 core/          Blood。リーダーから HTML まで。ファイルにもネットワークにも触れない
-cli/           Blood。コマンドラインと、ファイルの読み書き
+cli/           Blood。コマンドラインと、ファイルの読み書き(段階5で作る)
 spec/          Lean。モデルと定理
 reference.rb   Ruby。同じ文書を Asciidoctor に渡す
+compare.sh     3つに同じ文書を読ませ、答えを比べる
+mutants.rb     本体に間違いを1つずつ入れ、比較が見つけるかを見る
+check.sh       すべての検査を順に動かす
+setup.sh       Linux(x86_64)に道具を入れる
+walkthrough.rb この README の walkthrough を動かし、出力が記載のとおりかを見る
 ```
 
 モデルを書くのは、リーダー、インライン、HTML の3つに限る。リーダーの動作は行がどのブロックの中にあるかで変わるので、ブロックの始まりと終わりの規則はリーダーのモデルに含める。残りは Blood と Asciidoctor を直接比べる。
@@ -157,7 +164,7 @@ include::self.adoc[]
 
 | 段階 | 作るもの | 終わりの条件 |
 |---|---|---|
-| 1. リーダー | walkthrough のコードを土台に、`ifndef`、`ifeval`、文書属性の値と展開、`include` の `lines` や `tags` を加える。予算は文字数で数える。各行に元のファイル名と行番号を持たせ、相対パスの解決とエラーの表示に使う | 停止と大きさの定理が通る。3者の比較が CI で動き、印のない食い違いが0件。本体にわざと入れた間違いを、比較がすべて見つける |
+| 1. リーダー | いまの試作を土台に、`ifndef`、`ifeval`、文書属性の値と展開、`include` の `lines` や `tags` を加える。予算は文字数で数える。各行に元のファイル名と行番号を持たせ、相対パスの解決とエラーの表示に使う | 停止と大きさの定理が通る。3者の比較が CI で動き、印のない食い違いが0件。本体にわざと入れた間違いを、比較がすべて見つける |
 | 2. ブロックと ASG | 見出し、リスト、区切りブロック、表。ASG の JSON 出力 | 公式テストのうち、ブロックのケースに全件合格。上の100文書で、ブロックの木が一致 |
 | 3. インライン | 強調、リンク、マクロ、本文の `{a}`、passthrough | 公式テストのうち、インラインのケースに全件合格。記号を並べた短い文字列の総当たりで、印のない食い違いが0件 |
 | 4. HTML | HTML の木と書き出し | エスケープと入れ子の定理が通る。同じ100文書で、HTML が DOM として一致 |
@@ -182,17 +189,16 @@ include::self.adoc[]
 段階1を issue に分けた。上から順に、1つの issue を1つの PR にして進める。
 
 1. [#1](https://github.com/seiei-sogen/ahx/issues/1) **所有者が決める。** Asciidoctor に[合わせない所](#asciidoctor-に合わせるところ合わせないところ)を、案のとおりにするか。答えが出るまでは、案のとおりに進める。
-2. [#2](https://github.com/seiei-sogen/ahx/issues/2) walkthrough のコードをファイルにし、3者の比較を CI で動かす。
-3. [#3](https://github.com/seiei-sogen/ahx/issues/3) 比べる文書を、短い総当たりと乱数に分け、取り込むファイルの中身も変える。
-4. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
-5. [#5](https://github.com/seiei-sogen/ahx/issues/5) 文書属性に値を持たせ、展開した文字数を予算から引く。
-6. [#6](https://github.com/seiei-sogen/ahx/issues/6) `ifeval` の式を読む。
-7. [#7](https://github.com/seiei-sogen/ahx/issues/7) 各行に行番号を持たせ、エラーの種類と位置を返す。
-8. [#8](https://github.com/seiei-sogen/ahx/issues/8) `include` で本物のファイルを読む。
-9. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
-10. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
+2. [#3](https://github.com/seiei-sogen/ahx/issues/3) 比べる文書を、短い総当たりと乱数に分け、取り込むファイルの中身も変える。
+3. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
+4. [#5](https://github.com/seiei-sogen/ahx/issues/5) 文書属性に値を持たせ、展開した文字数を予算から引く。
+5. [#6](https://github.com/seiei-sogen/ahx/issues/6) `ifeval` の式を読む。
+6. [#7](https://github.com/seiei-sogen/ahx/issues/7) 各行に行番号を持たせ、エラーの種類と位置を返す。
+7. [#8](https://github.com/seiei-sogen/ahx/issues/8) `include` で本物のファイルを読む。
+8. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
+9. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
 
-作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 2` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
+作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 3` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
 
 ## Walkthrough
 
@@ -211,41 +217,13 @@ include::self.adoc[]
 - Lean 4。[elan](https://github.com/leanprover/elan) を入れておけば、必要な版が自動で入る。
 - Asciidoctor 2.0.26。`gem install asciidoctor -v 2.0.26` で入る。
 
-このリポジトリのディレクトリで次を実行すると、隣に作業用のディレクトリができ、以下に出てくるファイルが README から取り出されて入る。手で写す必要はない。
+Linux(x86_64)では、zstd があれば、`sh setup.sh` が3つをまとめて入れる。その後、`~/.blood/bin` と `~/lean/bin` を `PATH` に加える。
 
-```sh
-mkdir -p ../ahx-walkthrough/spec ../ahx-walkthrough/core && cd ../ahx-walkthrough &&
-awk '/^<!-- file:/ { f = $3; next }
-     /^```/ && f   { if (p) f = ""; p = !p; next }
-     p             { print > f }' "$OLDPWD/README.md"
-```
+以下のコマンドは、このリポジトリのディレクトリで実行する。
 
 ### 1. Asciidoctor の動作を見る
 
-文書を行の配列で受け取り、Asciidoctor が作ったブロックを JSON で返すスクリプトを用意する。`include::x.adoc[]` は、4行の決まった中身に置き換わるようにしてある。
-
-<!-- file: reference.rb -->
-`reference.rb`
-
-```ruby
-# 1行に1文書(行の JSON 配列)を読み、Asciidoctor の結果を JSON で1行ずつ書く
-require 'asciidoctor'
-require 'json'
-
-Asciidoctor::LoggerManager.logger.level = 5   # 警告を表示しない
-X = [':a:', 'ifdef::a[]', 't', 'endif::[]']
-include_x = proc do
-  include_processor do
-    handles? { |target| target == 'x.adoc' }
-    process { |_doc, reader, target, attrs| reader.push_include X, target, target, 1, attrs }
-  end
-end
-$stdin.each_line do |line|
-  doc = Asciidoctor.load JSON.parse(line), safe: :safe, extensions: include_x
-  blocks = doc.blocks.map { |b| { lines: b.lines, name: b.context } }
-  puts JSON.generate(blocks: blocks, over: false)   # Asciidoctor に予算はない
-end
-```
+[`reference.rb`](reference.rb) は、文書を行の配列で受け取り、Asciidoctor が作ったブロックを JSON で返す。`include::x.adoc[]` は、4行の決まった中身に置き換わるようにしてある。
 
 ```sh
 ruby reference.rb <<'EOS'
@@ -263,181 +241,15 @@ EOS
 
 1つ目では、`////` の中の `ifdef` は無視された(効いていれば、あとの `t` が消える)。2つ目では、`----` の中の `ifdef` が効いて `t` が消えた。3つ目では、段落の途中の `:a:` が定義にならず、本文として残った。
 
-### 2. モデルを書き、定理を証明する
+### 2. モデルの定理を確かめる
 
-`St` が、リーダーとブロックパーサーの共有する状態である。`feed` がブロックパーサー、`run` がリーダーにあたる。予算に収まらない `include` は本文として残し、`over` の印を付ける。文書属性の値はまだ扱わないので、予算は行数で数える。
-
-<!-- file: spec/Ahx.lean -->
-`spec/Ahx.lean`
-
-```lean
-/-- リーダーが知る必要のある、ブロックの文脈。 -/
-inductive Ctx where
-  | boundary | para | listing | comment
-  deriving DecidableEq
-
-structure Block where
-  lines : List String
-  name  : String
-
-structure Doc where
-  blocks : List Block
-  over   : Bool                 -- 予算に収まらない include があった
-
-structure St where
-  attrs  : List String := []
-  conds  : List Bool := []      -- 開いている ifdef の真偽。内側が先頭
-  ctx    : Ctx := .boundary
-  blocks : List Block := []     -- 新しいものが先頭
-  over   : Bool := false
-
-def between (pre post l : String) : Option String :=
-  if l.startsWith pre && l.endsWith post && pre.length + post.length < l.length then
-    some ((l.drop pre.length).dropEnd post.length).toString
-  else none
-
-def St.start (st : St) (ctx : Ctx) (name : String) (lines : List String) : St :=
-  { st with ctx, blocks := ⟨lines, name⟩ :: st.blocks }
-
-def St.push (st : St) (l : String) : St :=
-  match st.blocks with
-  | [] => st
-  | b :: bs => { st with blocks := { b with lines := b.lines ++ [l] } :: bs }
-
-/-- 段落の途中でもブロックを始める行。 -/
-def St.fence (st : St) (l : String) : Option St :=
-  if l = "----" then some (st.start .listing "listing" [])
-  else if l = "////" then some { st with ctx := .comment }
-  else none
-
-/-- ブロックパーサー。1行で状態を1歩進める。 -/
-def feed (st : St) (l : String) : St :=
-  match st.ctx with
-  | .listing => if l = "----" then { st with ctx := .boundary } else st.push l
-  | .comment => if l = "////" then { st with ctx := .boundary } else st
-  | .para    => if l = "" then { st with ctx := .boundary } else (st.fence l).getD (st.push l)
-  | .boundary =>
-    if l = "" then st
-    else (st.fence l).getD <| match between ":!" ":" l, between ":" ":" l with
-      | some a, _ => { st with attrs := st.attrs.erase a }
-      | _, some a => { st with attrs := a :: st.attrs.erase a }
-      | _, _      => st.start .para "paragraph" [l]
-
-/-- リーダー。`budget` は `include` で足してよい行数の合計。 -/
-def run (files : String → Option (List String)) (budget : Nat) (st : St) : List String → St
-  | [] => st
-  | l :: rest =>
-    if st.ctx = .comment then run files budget (feed st l) rest
-    else if let some a := between "ifdef::" "[]" l then
-      run files budget { st with conds := st.attrs.contains a :: st.conds } rest
-    else if l = "endif::[]" then
-      run files budget { st with conds := st.conds.tail } rest
-    else if st.conds.contains false then run files budget st rest
-    else match (between "include::" "[]" l).bind files with
-      | some body =>
-        if body.length ≤ budget then run files (budget - body.length) st (body ++ rest)
-        else run files budget (feed { st with over := true } l) rest
-      | none => run files budget (feed st l) rest
-termination_by lines => budget + lines.length
-decreasing_by all_goals simp <;> omega
-
-/-- 文書全体を読む。末尾の空行は捨てる。 -/
-def parse (files : String → Option (List String)) (budget : Nat) (doc : List String) : Doc :=
-  let st := run files budget {} (doc.reverse.dropWhile (· = "")).reverse
-  { blocks := st.blocks.reverse, over := st.over }
-
-/-- ブロックの数と、その中の行数の合計。 -/
-def size (bs : List Block) : Nat := (bs.map (·.lines.length + 1)).sum
-
-theorem feed_size (st : St) (l : String) : size (feed st l).blocks ≤ size st.blocks + 2 := by
-  unfold feed St.fence St.push St.start size
-  repeat' split
-  all_goals simp_all <;> omega
-
-theorem run_size (files) (budget : Nat) (st : St) (ls : List String) :
-    size (run files budget st ls).blocks ≤ size st.blocks + 2 * (budget + ls.length) := by
-  fun_induction run files budget st ls
-  all_goals grind [feed_size]
-
-/-- 何を `include` しても、`size` は「予算 + 入力の行数」の2倍を超えない。 -/
-theorem parse_size (files) (budget : Nat) (doc : List String) :
-    size (parse files budget doc).blocks ≤ 2 * (budget + doc.length) := by
-  have h := run_size files budget {} (doc.reverse.dropWhile (· = "")).reverse
-  have := (List.dropWhile_sublist (p := (· = "")) (l := doc.reverse)).length_le
-  simp_all [parse, size, List.sum_reverse]
-  omega
-
-#print axioms parse_size
-```
+モデルは [`spec/Ahx.lean`](spec/Ahx.lean) にある。`St` が、リーダーとブロックパーサーの共有する状態である。`feed` がブロックパーサー、`run` がリーダーにあたる。予算に収まらない `include` は本文として残し、`over` の印を付ける。文書属性の値はまだ扱わないので、予算は行数で数える。
 
 `run` が必ず終わることは、`termination_by` の行を根拠に Lean が確かめている。`include` で行が増えても、その分だけ予算が減る。
 
 定理 `parse_size` は、何を `include` しても、ブロックの数とその中の行数の合計が「予算 + 入力の行数」の2倍を超えないことを述べている。出力が正しいとは言っていない。何も出力しないパーサーでも、この定理は成り立つ。正しさは手順4の比較で確かめる。
 
-残りは、比較用の文書を作り、標準入力の文書に答えるプログラムである。
-
-<details>
-<summary><code>spec/Main.lean</code> とビルド設定</summary>
-
-<!-- file: spec/Main.lean -->
-`spec/Main.lean`
-
-```lean
-import Ahx
-import Lean.Data.Json
-open Lean
-
-deriving instance ToJson for Block, Doc
-
-/-- 比較に使う行。リーダーの状態を動かすものを1つずつ選んだ。 -/
-def vocab : List String :=
-  ["", "t", "----", "////", ":a:", ":!a:", "ifdef::a[]", "ifdef::b[]", "endif::[]",
-   "include::x.adoc[]"]
-
-def docs : Nat → List (List String)
-  | 0 => [[]]
-  | n + 1 => (docs n).flatMap fun d => vocab.map fun l => d ++ [l]
-
-def files : String → Option (List String)
-  | "x.adoc" => some [":a:", "ifdef::a[]", "t", "endif::[]"]
-  | _        => none
-
-def main : List String → IO Unit
-  | ["cases", n] => do
-    for k in List.range (n.toNat! + 1) do
-      for d in docs k do IO.println (toJson d).compress
-  | _ => do
-    let stdin ← IO.getStdin
-    repeat
-      let line ← stdin.getLine
-      if line.isEmpty then break
-      let doc ← IO.ofExcept (Json.parse line >>= fromJson? (α := List String))
-      IO.println (toJson (parse files 4 doc)).compress   -- 予算4は include 1回分
-```
-
-<!-- file: spec/lakefile.toml -->
-`spec/lakefile.toml`
-
-```toml
-name = "spec"
-defaultTargets = ["ahx-spec"]
-
-[[lean_lib]]
-name = "Ahx"
-
-[[lean_exe]]
-name = "ahx-spec"
-root = "Main"
-```
-
-<!-- file: spec/lean-toolchain -->
-`spec/lean-toolchain`
-
-```text
-leanprover/lean4:v4.35.0
-```
-
-</details>
+[`spec/Main.lean`](spec/Main.lean) は、比較用の文書を作り、標準入力の文書に答えるプログラムである。
 
 ```sh
 (cd spec && lake build)
@@ -451,147 +263,11 @@ info: Ahx.lean:97:0: 'parse_size' depends on axioms: [propext, Classical.choice,
 
 表示された3つは Lean の標準の公理である。この定理の証明に穴があれば、ここに `sorryAx` が出る。
 
-### 3. 本体を書く
+### 3. 本体を読む
 
-関数の名前と場合分けは、モデルにそろえてある。
+本体は [`core/reader.blood`](core/reader.blood) にある。関数の名前と場合分けは、モデルにそろえてある。
 
-<!-- file: core/reader.blood -->
-`core/reader.blood`
-
-```rust
-namespace ahx
-
-/// リーダーが知る必要のある、ブロックの文脈。
-@derive(Copy, Eq) priv enum Ctx { Boundary, Para, Listing, Comment }
-
-@derive(std.Json) pub struct Block { lines: Vec<str>, name: str }
-
-@derive(std.Json) pub struct Doc {
-    blocks: Vec<Block>
-    over: bool            // 予算に収まらない include があった
-}
-
-priv struct State {
-    attrs: Set<str>
-    conds: Vec<bool>      // 開いている ifdef の真偽。内側が末尾
-    ctx: Ctx
-    blocks: Vec<Block>
-    over: bool
-}
-
-/// `include` 先を読む。実行時はファイル、テストではメモリ上の表を渡す。
-pub service Files { fn read(path: str) -> Option<Vec<str>> }
-
-priv fn between(pre: str, post: str, l: str) -> Option<str> {
-    if l.starts_with(pre) && l.ends_with(post) && pre.len() + post.len() < l.len() {
-        .Some(l[pre.len()..l.len() - post.len()].clone())
-    } else { .None }
-}
-
-priv fn State.start(mut st: State, ctx: Ctx, name: str, move lines: Vec<str>) {
-    st.ctx = ctx
-    st.blocks.push(Block { lines, name: name.clone() })
-}
-
-priv fn State.push(mut st: State, l: str) {
-    let last = st.blocks.len() - 1
-    st.blocks[last].lines.push(l.clone())
-}
-
-/// 段落の途中でもブロックを始める行なら、始めて true を返す。
-priv fn State.fence(mut st: State, l: str) -> bool {
-    if l == "----" { st.start(.Listing, "listing", []); return true }
-    if l == "////" { st.ctx = .Comment; return true }
-    false
-}
-
-/// ブロックパーサー。1行で状態を1歩進める。
-priv fn State.feed(mut st: State, l: str) {
-    match st.ctx {
-        .Listing => { if l == "----" { st.ctx = .Boundary } else { st.push(l) } }
-        .Comment => { if l == "////" { st.ctx = .Boundary } }
-        .Para => { if l == "" { st.ctx = .Boundary } else if !st.fence(l) { st.push(l) } }
-        .Boundary => {
-            if l == "" || st.fence(l) { return }
-            if between(":!", ":", l) is .Some(a) { let _ = st.attrs.remove(a); return }
-            if between(":", ":", l) is .Some(a) { let _ = st.attrs.insert(a); return }
-            st.start(.Para, "paragraph", [l.clone()])
-        }
-    }
-}
-
-/// 文書全体を読む。`budget` は `include` で足してよい行数の合計。
-pub fn parse(move doc: Vec<str>, budget: u64) -> Doc needs { Files } {
-    let st = State { attrs: Set.new(), conds: [], ctx: .Boundary, blocks: [], over: false }
-    let left = budget
-    let todo = move doc
-    while todo.len() > 0 && todo[todo.len() - 1] == "" { let _ = todo.pop() ?? "" }  // 末尾の空行は捨てる
-    todo.reverse()
-    while (try todo.pop()) is .Ok(l) {
-        if st.ctx == .Comment { st.feed(l); continue }
-        if between("ifdef::", "[]", l) is .Some(a) { st.conds.push(st.attrs.contains(a)); continue }
-        if l == "endif::[]" { let _ = st.conds.pop() ?? true; continue }
-        if st.conds.contains(false) { continue }
-        if between("include::", "[]", l) is .Some(path) {
-            if Files.read(path) is .Some(body) {
-                if body.len() <= left {
-                    left -= body.len()
-                    body.reverse()
-                    todo.append_move(move body)
-                    continue
-                }
-                st.over = true
-            }
-        }
-        st.feed(l)
-    }
-    Doc { blocks: move st.blocks, over: st.over }
-}
-```
-
-`Files` は、`include` 先の読み方を外から渡すための service である。`needs { Files }` と書いた関数は、呼び出し側が実装を渡さなければコンパイルできない。比較では固定の表を渡し、段階5ではファイルを読む実装を渡す。
-
-<details>
-<summary><code>core/main.blood</code> とパッケージ設定</summary>
-
-<!-- file: core/main.blood -->
-`core/main.blood`
-
-```rust
-namespace ahx
-
-pub layer Table: Files {
-    fn read(path: str) -> Option<Vec<str>> {
-        if path == "x.adoc" { .Some([":a:", "ifdef::a[]", "t", "endif::[]"]) } else { .None }
-    }
-}
-
-/// 1行に1文書(行の JSON 配列)を読み、結果の JSON を1行ずつ書く。
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
-    let out = std.bytes.Bytes.new()
-    provide { Table } {
-        for line in input.lines() {
-            out.push_str(std.json.encode(parse(std.json.decode<Vec<str>>(line)?, 4)))
-            out.push_byte('\n')
-        }
-    }
-    std.sys.Stdio.write_out(out.view_of())?
-}
-```
-
-<!-- file: core/package.blood -->
-`core/package.blood`
-
-```rust
-Package {
-    name: "ahx"
-    entry: "ahx.main"
-    toolchain: "0.0.22"
-}
-```
-
-</details>
+`Files` は、`include` 先の読み方を外から渡すための service である。`needs { Files }` と書いた関数は、呼び出し側が実装を渡さなければコンパイルできない。比較では固定の表を渡し([`core/main.blood`](core/main.blood))、段階5ではファイルを読む実装を渡す。
 
 ### 4. 3つを突き合わせる
 
@@ -599,26 +275,7 @@ Package {
 
 予算は `include` 1回分の4行にしてあるので、2回目の `include` で予算が尽きる文書も含まれる。Asciidoctor には予算がないので、`over` の印が付いた文書は、その比較から外す。
 
-<!-- file: compare.sh -->
-`compare.sh`
-
-```sh
-set -e
-(cd spec && lake build)
-(cd core && blood build -o ../ahx)
-spec/.lake/build/bin/ahx-spec cases 5 > cases.jsonl
-spec/.lake/build/bin/ahx-spec < cases.jsonl > lean.jsonl
-./ahx < cases.jsonl > blood.jsonl
-ruby reference.rb < cases.jsonl > ruby.jsonl
-paste cases.jsonl lean.jsonl blood.jsonl | awk -F'\t' '$2 != $3' > diff-blood.tsv
-# 予算を超えた文書は、Asciidoctor と違ってよい
-paste cases.jsonl lean.jsonl ruby.jsonl | awk -F'\t' '$2 != $3 && $2 !~ /"over":true/' > diff-ruby.tsv
-for other in blood ruby; do
-  echo "lean と $other の食い違い: $(wc -l < diff-$other.tsv) 件"
-  head -1 diff-$other.tsv
-done
-echo "予算を超え、ruby と比べなかった文書: $(grep -c '"over":true' lean.jsonl) 件"
-```
+[`compare.sh`](compare.sh) が、3つに同じ文書を読ませて、答えを比べる。食い違いが1件でもあれば、失敗で終わる。
 
 ```sh
 sh compare.sh
@@ -632,14 +289,15 @@ lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
 ```
 
-かかる時間のほとんどは Asciidoctor の約10秒である。`cases 5` を `cases 6` にした1,111,111通りでも、食い違いは0件だった。
+かかる時間のほとんどは Asciidoctor の10秒から20秒である。`compare.sh` の `cases 5` を `cases 6` にした1,111,111通りでも、食い違いは0件だった。
 
 ### 5. わざと間違える
 
-**本体だけの間違い。** 予算を引き忘れたことにする。`core/reader.blood` から次の1行を消し、`sh compare.sh` を実行する。
+**本体だけの間違い。** 予算を引き忘れたことにする。`core/reader.blood` から `left -= body.len()` の行を消して比べる。
 
-```rust
-                    left -= body.len()
+```sh
+sed -i.bak '/left -= body.len()/d' core/reader.blood
+sh compare.sh || echo "終了コード $?"
 ```
 
 ```text
@@ -647,25 +305,36 @@ lean と blood の食い違い: 5317 件
 ["include::x.adoc[]","include::x.adoc[]"]	{"blocks":[{"lines":["t","include::x.adoc[]"],"name":"paragraph"}],"over":true}	{"blocks":[{"lines":["t",":a:","t"],"name":"paragraph"}],"over":false}
 lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
+終了コード 1
 ```
 
 左から、文書、モデルの答え、本体の答えである。止まるはずの2回目の `include` が、本体では展開された。定理はモデルについてのものなので、本体が間違えても通ったままである。見つけたのは、モデルと本体の比較だけである。
 
-**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度 `sh compare.sh` を実行する。
+**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
 
-- `spec/Ahx.lean` の `(st.fence l).getD (st.push l)` を `st.push l` にする。
-- `core/reader.blood` の `else if !st.fence(l) { st.push(l) }` を `else { st.push(l) }` にする。
+```sh
+mv core/reader.blood.bak core/reader.blood
+sed -i.bak 's/(st.fence l).getD (st.push l)/st.push l/' spec/Ahx.lean
+sed -i.bak 's/else if !st.fence(l) { st.push(l) }/else { st.push(l) }/' core/reader.blood
+sh compare.sh || echo "終了コード $?"
+```
 
 ```text
 lean と blood の食い違い: 0 件
 lean と ruby の食い違い: 12440 件
 ["t","----"]	{"blocks":[{"lines":["t","----"],"name":"paragraph"}],"over":false}	{"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"over":false}
 予算を超え、ruby と比べなかった文書: 5845 件
+終了コード 1
 ```
 
 定理はそのまま通り、モデルと本体も全件一致する。見つけたのは Asciidoctor との比較だけである。確かめたら、両方を元に戻す。
 
-**比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。
+```sh
+mv spec/Ahx.lean.bak spec/Ahx.lean
+mv core/reader.blood.bak core/reader.blood
+```
+
+**比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`mutants.rb`](mutants.rb) に並べてあり、`check.sh` が毎回1つずつ入れて確かめる。
 
 ### 6. 食い違いが出たら
 

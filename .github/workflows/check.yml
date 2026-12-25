@@ -1,0 +1,14 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04   # ubuntu-latest は指す版が変わり、clang の版も変わる
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh setup.sh
+      - run: printf '%s\n' "$HOME/.blood/bin" "$HOME/lean/bin" >> "$GITHUB_PATH"
+      - run: sh check.sh
+      - run: ruby walkthrough.rb

@@ -1,0 +1,114 @@
+{
+  "issue": 2,
+  "date": "2026-12-25",
+  "base_commit": "90a7e307b0f1de9e7eeb0378b199a772da75b3bb0b317b0d04f879a85bc43bcf",
+  "subject": {
+    "theme": "README の walkthrough にしかないコードをファイルにし、間違いがあれば必ず失敗する1つのコマンドを作って、push と PR のたびに GitHub Actions で動かす。",
+    "kind": "比較の仕組みや CI を変える",
+    "scope": [
+      "core/、spec/、reference.rb、compare.sh をファイルにし、README からコードを消してリンクに替える",
+      "Lean の版、証明の穴、lint、3者の比較、わざと入れた13種類の間違いを、1つのコマンドで順に確かめる",
+      "GitHub Actions でそのコマンドと、README の walkthrough を動かす",
+      "Asciidoctor の版を reference.rb で固定する",
+      "スキル pipe を新しいコマンドに合わせる",
+      "スキル pipe に /poteto-mode を組み込む(所有者の依頼、2026-12-25。issue には書かれていない)"
+    ],
+    "out_of_scope": [
+      "比べる文書の作り方と、取り込むファイルの中身(#3)",
+      "読める書き方を増やすこと(#4 から #9)",
+      "モデルと本体の動作、定理の文。1行も変えない"
+    ]
+  },
+  "how": {
+    "current": [
+      {
+        "what": "3者の比較",
+        "where": "README の compare.sh。`paste` で並べ、`awk -F'\\t' '$2 != $3'` で違う行を diff-blood.tsv と diff-ruby.tsv に書く",
+        "limit": "最後の命令が echo なので、食い違いがあっても終了コードは 0 になる"
+      },
+      {
+        "what": "証明の検査",
+        "where": "compare.sh の `lake build` と、spec/Ahx.lean の末尾の `#print axioms parse_size`",
+        "limit": "`sorry` は警告にとどまり、`lake build` は成功する。`#print axioms` は parse_size が使う公理しか見せない"
+      },
+      {
+        "what": "Lean の版",
+        "where": "spec/lean-toolchain",
+        "limit": "読むのは elan だけである"
+      },
+      {
+        "what": "Blood の版",
+        "where": "core/package.blood の `toolchain`",
+        "limit": "なし。違う版なら、blood が自分で止まるか、その版を取りに行く"
+      },
+      {
+        "what": "Asciidoctor の版",
+        "where": "reference.rb の `require 'asciidoctor'`",
+        "limit": "入っている中で最も新しい版を、黙って使う"
+      },
+      {
+        "what": "わざと入れる間違い",
+        "where": "issue #2 の表(13種類)と、README の手順5の文章",
+        "limit": "手で書き換えて試し、手で戻すしかない"
+      },
+      {
+        "what": "README の出力の記載",
+        "where": "walkthrough の `text` と `json` の枠",
+        "limit": "実行結果と比べるものがない"
+      }
+    ],
+    "changes": {
+      "model": "spec/Ahx.lean と spec/Main.lean は、README から取り出したまま変えない。定理の公理を調べる spec/Check.lean を足す",
+      "body": "core/ は、README から取り出したまま変えない",
+      "comparison": "compare.sh の最後で、食い違いがあれば失敗させる。reference.rb に Asciidoctor の版を書く。13種類の間違いを入れて比べるスクリプトを足す"
+    }
+  },
+  "why": [
+    {
+      "fact": "PR #11 は、実装のコードをファイルにするのを #2 に残した",
+      "source": "PR #11 の本文「実装のコードは、まだファイルにしない(#2 で行う)」"
+    },
+    {
+      "fact": "同じコードを2か所に持たない、README の出力を CI で照合する、という方針は issue #2 で決まっている。README の数は #3 から作業のたびに変わる",
+      "source": "issue #2 の「変えること」"
+    },
+    {
+      "fact": "13種類の間違いは試作で選ばれ、比べる行に `ifdef::b[]` を足すきっかけになった",
+      "source": "README の手順5「比べる行の不足」、issue #2 の表"
+    },
+    {
+      "fact": "#3 から #9 は、それぞれの規則を本体から外して比較が見つけることを、終わりの条件にしている。間違いの一覧は増え続ける",
+      "source": "issue #3 の終わりの条件、#4、#6、#8、#9 の「それぞれの規則を本体から外すと、比較が見つける」"
+    },
+    {
+      "fact": "スキルは、PR を立てる直前に毎回見直し、同じ PR に入れる",
+      "source": "所有者の指示(2026-12-25)、スキル pipe の工程9"
+    },
+    {
+      "fact": "/pipe の中で /poteto-mode を積極的に使う",
+      "source": "所有者の指示(2026-12-25、この作業を頼んだ発言)"
+    },
+    {
+      "fact": "Asciidoctor に合わせない所(#1)は、まだ所有者の答えを待っている。この作業は動作を変えないので、答えに左右されない",
+      "source": "issue #1、README の「Asciidoctor に合わせるところ、合わせないところ」"
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "このセッションから .github/workflows/ を push できるか",
+      "next_check": "作業ブランチに push する。断られたら、read_documentation の github.access を読み、所有者に要る権限を伝える"
+    },
+    {
+      "question": "GitHub Actions の ubuntu-24.04 で、Blood と Lean と Asciidoctor が入り、検査が通るか",
+      "next_check": "push した後の実行結果を、`gh api repos/seiei-sogen/ahx/actions/runs` で見る"
+    },
+    {
+      "question": "macOS で、walkthrough のコマンドが書いてあるとおりに動くか",
+      "next_check": "所有者の Mac で `ruby walkthrough.rb` を動かす。ここからは確かめられない"
+    },
+    {
+      "question": "README の「`cases 6` にした 1,111,111 通りでも、食い違いは0件だった」は、いまも成り立つか",
+      "next_check": "工程8で、バックグラウンドで1回動かす"
+    }
+  ]
+}
