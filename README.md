@@ -16,7 +16,7 @@ Blood のコードを Lean で直接証明する手段は、いまのところ�
 | モデルと Blood の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
 | モデルと Asciidoctor の比較 | AsciiDoc の誤解 | 比べていない文書での誤解 |
 
-[`check.sh`](check.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。
+[`check.sh`](check.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `check.sh` を動かし、続けて [`walkthrough.rb`](walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
 
 ほかの方法も検討した。
 
@@ -103,6 +103,7 @@ reference.rb   Ruby。同じ文書を Asciidoctor に渡す
 compare.sh     3つに同じ文書を読ませ、答えを比べる
 mutants.rb     本体に間違いを1つずつ入れ、比較が見つけるかを見る
 check.sh       すべての検査を順に動かす
+setup.sh       Linux(x86_64)に道具を入れる
 walkthrough.rb この README の walkthrough を動かし、出力が記載のとおりかを見る
 ```
 
@@ -216,6 +217,8 @@ include::self.adoc[]
 
 - Lean 4。[elan](https://github.com/leanprover/elan) を入れておけば、必要な版が自動で入る。
 - Asciidoctor 2.0.26。`gem install asciidoctor -v 2.0.26` で入る。
+
+Linux(x86_64)では、`sh setup.sh` が3つをまとめて入れる。その後、`~/.blood/bin` と `~/lean/bin` を `PATH` に加える。
 
 以下のコマンドは、このリポジトリのディレクトリで実行する。
 

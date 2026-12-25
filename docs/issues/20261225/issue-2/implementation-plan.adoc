@@ -173,9 +173,9 @@ https://github.com/seiei-sogen/ahx/issues/2[issue #2] を、1つの PR で終わ
 
 === 単位5 道具の導入と CI
 
-* [ ] `setup.sh` を作る。
-* [ ] `.github/workflows/check.yml` を作る。
-* [ ] README の「進め方」に、検査の動かし方と CI のことを書く。walkthrough の中には書かない。`walkthrough.rb` は手順1から後のコマンドを全部動かすので、自分を呼び続ける。
+* [x] `setup.sh` を作る。
+* [x] `.github/workflows/check.yml` を作る。
+* [x] README の「進め方」に、検査の動かし方と CI のことを書く。walkthrough の中には書かない。`walkthrough.rb` は手順1から後のコマンドを全部動かすので、自分を呼び続ける。
 
 === 単位6 スキル `pipe` のコマンドを合わせる
 
