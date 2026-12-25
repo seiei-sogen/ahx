@@ -1,4 +1,5 @@
 # 1行に1文書(行の JSON 配列)を読み、Asciidoctor の結果を JSON で1行ずつ書く
+gem 'asciidoctor', '2.0.26'
 require 'asciidoctor'
 require 'json'
 

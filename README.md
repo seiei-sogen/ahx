@@ -16,6 +16,8 @@ Blood のコードを Lean で直接証明する手段は、いまのところ�
 | モデルと Blood の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
 | モデルと Asciidoctor の比較 | AsciiDoc の誤解 | 比べていない文書での誤解 |
 
+[`check.sh`](check.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べる。どれか1つでも失敗すれば、そこで止まる。
+
 ほかの方法も検討した。
 
 | 方法 | 証明が届く範囲 | 判断 |
@@ -99,6 +101,7 @@ cli/           Blood。コマンドラインと、ファイルの読み書き
 spec/          Lean。モデルと定理
 reference.rb   Ruby。同じ文書を Asciidoctor に渡す
 compare.sh     3つに同じ文書を読ませ、答えを比べる
+check.sh       すべての検査を順に動かす
 ```
 
 モデルを書くのは、リーダー、インライン、HTML の3つに限る。リーダーの動作は行がどのブロックの中にあるかで変わるので、ブロックの始まりと終わりの規則はリーダーのモデルに含める。残りは Blood と Asciidoctor を直接比べる。
@@ -268,7 +271,7 @@ info: Ahx.lean:97:0: 'parse_size' depends on axioms: [propext, Classical.choice,
 
 予算は `include` 1回分の4行にしてあるので、2回目の `include` で予算が尽きる文書も含まれる。Asciidoctor には予算がないので、`over` の印が付いた文書は、その比較から外す。
 
-[`compare.sh`](compare.sh) が、3つに同じ文書を読ませて、答えを比べる。
+[`compare.sh`](compare.sh) が、3つに同じ文書を読ませて、答えを比べる。食い違いが1件でもあれば、失敗で終わる。
 
 ```sh
 sh compare.sh

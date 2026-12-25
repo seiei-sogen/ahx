@@ -9,7 +9,11 @@ paste cases.jsonl lean.jsonl blood.jsonl | awk -F'\t' '$2 != $3' > diff-blood.ts
 # 予算を超えた文書は、Asciidoctor と違ってよい
 paste cases.jsonl lean.jsonl ruby.jsonl | awk -F'\t' '$2 != $3 && $2 !~ /"over":true/' > diff-ruby.tsv
 for other in blood ruby; do
-  echo "lean と $other の食い違い: $(wc -l < diff-$other.tsv) 件"
+  echo "lean と $other の食い違い: $(grep -c '' diff-$other.tsv) 件"
   head -1 diff-$other.tsv
 done
 echo "予算を超え、ruby と比べなかった文書: $(grep -c '"over":true' lean.jsonl) 件"
+
+# && で1行につなぐと、後ろに何か足しただけで、食い違いがあっても成功してしまう
+[ ! -s diff-blood.tsv ]
+[ ! -s diff-ruby.tsv ]
