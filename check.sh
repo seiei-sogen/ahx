@@ -12,3 +12,4 @@ blood lint
 
 cd ..
 sh compare.sh
+ruby mutants.rb
