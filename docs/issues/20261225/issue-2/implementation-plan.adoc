@@ -179,10 +179,10 @@ https://github.com/seiei-sogen/ahx/issues/2[issue #2] を、1つの PR で終わ
 
 === 単位6 スキル `pipe` のコマンドを合わせる
 
-* [ ] 導入コマンドを `sh setup.sh` に替える。
-* [ ] 工程0と単位の終わりの `sh compare.sh` を、`sh check.sh` に替える。直している途中は `sh compare.sh` のままにする。証明が途中だと、`check.sh` は比較まで進まない。
-* [ ] README からコードを取り出す文を消す。
-* [ ] 間違いを `mutants.rb` に足すこと、`walkthrough.rb` を動かすことを書く。
+* [x] 導入コマンドを `sh setup.sh` に替える。
+* [x] 工程0と単位の終わりの `sh compare.sh` を、`sh check.sh` に替える。直している途中は `sh compare.sh` のままにする。証明が途中だと、`check.sh` は比較まで進まない。
+* [x] README からコードを取り出す文を消す。
+* [x] 間違いを `mutants.rb` に足すこと、`walkthrough.rb` を動かすことを書く。
 
 === 単位7 スキル `pipe` に poteto-mode を組み込む
 

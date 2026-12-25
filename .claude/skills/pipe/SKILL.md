@@ -20,7 +20,7 @@ issue の番号。渡されなければ、README の「次にやること」を�
 | `pre-investigation-report.json` | 事前調査。`subject`(主題と範囲)、`how`(どのコードがその動作を決めているか)、`why`(経緯と記録)、`open_questions`(未解決の問い) |
 | `implementation-plan.adoc` | 計画。現状の表、判断、単位ごとのチェックボックス、レビューと実行の記録 |
 
-このほかに、`spec/`(モデルと定理)、`core/`(本体)、比べる行、README、このスキルの変更を1つの PR にする。
+このほかに、`spec/`(モデルと定理)、`core/`(本体)、比べる行、`mutants.rb`(わざと入れる間違い)、README、このスキルの変更を1つの PR にする。
 
 ## 工程
 
@@ -37,18 +37,13 @@ issue の番号。渡されなければ、README の「次にやること」を�
 - README を読む。ahx の決まりは「進め方」から「次にやること」までに、動かし方は walkthrough に書いてある。
 - 最新の `main` から、作業ブランチ `issue-<番号>` を切る。セッションに指定されたブランチがあれば、それを使う。
 - 成果物の2つのファイルを作り、進めながら埋める。計画には、工程3に挙げる節の見出しを先に並べ、「目的」に、目的と、それを満たす最小の変更を自分の言葉で書く。
-- 道具を入れる。手元では、README の walkthrough の手順0に従う。クラウドの環境は elan の配布元に届かないので、次を使う。最後の `export` は、新しいシェルのたびに要る。`BLOOD_TOOLCHAIN_AUTO=0` は、別の版の Blood を取りに行かせないため、`LANG` は、日本語を含むファイルを Ruby で読むためである。
+- 道具を入れる。手元では、README の walkthrough の手順0に従う。クラウドの環境は elan の配布元に届かないので、`sh setup.sh` を使う。もう入っていても、動かし直してよい。次の `export` は、新しいシェルのたびに要る。`BLOOD_TOOLCHAIN_AUTO=0` は、別の版の Blood を取りに行かせないため、`LANG` は、日本語を含むファイルを Ruby で読むためである。
 
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh | sh -s -- --version 0.0.22
-  command -v zstd || { apt-get update && apt-get install -y zstd; }
-  mkdir -p ~/lean
-  curl -fsSL https://github.com/leanprover/lean4/releases/download/v4.35.0/lean-4.35.0-linux.tar.zst | tar --zstd -x -C ~/lean --strip-components=1
-  gem install --no-document asciidoctor -v 2.0.26
   export PATH="$HOME/.blood/bin:$HOME/lean/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 LANG=C.UTF-8
   ```
 
-- 何も変えないうちに `sh compare.sh` を実行し、食い違いが0件であることを見る。コードがまだ README の中にしかなければ、walkthrough の手順0で取り出す。
+- 何も変えないうちに `sh check.sh` を実行し、成功するのを見る。
 
 ### 1. 事前調査
 
@@ -106,7 +101,7 @@ AsciiDoc で、次の節を持たせる。
 ### 4. 計画を敵対的に検証する(`/pstack:interrogate`)
 
 - 対象は、計画のファイル1つ。意図を1段落にまとめ、全レビュアーに同じ依頼を渡す。
-- 計画の主張を、Asciidoctor と ahx のコードを動かして確かめさせる。コードが README の中にしかない間は、walkthrough の手順0の取り出し先を、自分の worktree の中に変えさせる。変えないと、全員が同じディレクトリに取り出す。
+- 計画の主張を、Asciidoctor と ahx のコードを動かして確かめさせる。
 - 途中で止まったレビュアーがいれば、代わりを立てず、計画の「レビュー」に「脱落」と書く。
 
 ### 5. 計画を2回レビューする
@@ -122,15 +117,18 @@ AsciiDoc で、次の節を持たせる。
 **読める書き方を増やす単位。**
 
 1. 「現状」の表の文書から、この単位の規則に関わる行を、比べる行(`spec/Main.lean` の `vocab`)に足す。範囲から外した動作の行は、足さない。`sh compare.sh` を実行し、Asciidoctor との食い違いが出るのを見る。出なければ、その行が狙った分岐に届いていないか、すでに扱えているかのどちらかである。どちらなのかが分かるまで、先へ進まない。
-2. モデルを直し、Asciidoctor との食い違いを0件にする。定理も通す。証明の穴は、2つの方法で調べる。`lake build --wfail` は、`sorry` があれば失敗する(ただの `lake build` は成功する)。足した定理に付けた `#print axioms` は、`axiom` と `native_decide` を見つける。`propext`、`Classical.choice`、`Quot.sound` のほかが出たら、穴がある。
-3. 本体を直し、モデルとの食い違いを0件にする。`blood lint` も通す。
-4. 本体に入れた規則の条件を、1つずつわざと変える(`<=` を `<` にする、最も内側だけを見る、など)。比較が見つけなければ、比べる文書が足りない。行だけでなく、取り込むファイルの中身と長さ、予算も見直して、1に戻る。確かめた変更は、すべて戻す。
+2. モデルを直し、Asciidoctor との食い違いを0件にする。定理も通す。
+3. 本体を直し、モデルとの食い違いを0件にする。
+4. 本体に入れた規則の条件を、1つずつわざと変えた間違い(`<=` を `<` にする、最も内側だけを見る、など)を、`mutants.rb` の表に足し、`sh compare.sh && ruby mutants.rb` を動かす。`mutants.rb` は `compare.sh` が作った答えと比べるので、モデルか比べる行を変えた後は、必ず続けて動かす。見逃した間違いがあれば、比べる文書が足りない。行だけでなく、取り込むファイルの中身と長さ、予算も見直して、1に戻る。
+5. `sh check.sh` を通す。証明の穴と `blood lint` も、これが調べる。
 
 **比較の仕組みや CI を変える単位。** 工程2でいまの仕組みが見逃した間違いを、直した後にも入れ、失敗するのを見る。
 
 **調べるだけの単位。** 分かったことを README に書き、確かめたコマンドを計画に残す。
 
 どの単位も、終わったら計画のチェックボックスを埋めて、コミットする。
+
+`ruby walkthrough.rb` は、README の walkthrough を動かし、出力が記載と違えば、両方を並べて表示する。比較そのものを壊しても `sh check.sh` は成功することがあり、それに気づけるのは、README に書いた出力だけである。出力が変わったら、理由を計画に書けるまで、README を書き換えない。
 
 ### 7. 別の issue を立てる
 
@@ -141,7 +139,7 @@ AsciiDoc で、次の節を持たせる。
 
 見る所を、回ごとに替える。
 
-1. 書いたことが、実物と合っているか。README の walkthrough を書いてあるとおりに実行し、出力が記載と同じかも見る。
+1. 書いたことが、実物と合っているか。`ruby walkthrough.rb` も通す。
 2. モデル、本体、比較の作り。モデルと本体で、名前と場合分けがそろっているか。定理の文が、計画で決めた性質を言っているか。
 3. 読み手として、頭から読む。差分のファイルの一覧も読む。
 
@@ -167,7 +165,7 @@ PR を立てた後に気づいたことも、マージの前なら、同じ PR �
 ### 11. 実装を敵対的に検証する(`/pstack:interrogate`)
 
 - 対象は、PR の差分。計画と README に書いた事実のうち十数か所を、レビュアーに選ばせ、実物と突き合わせさせる。
-- 指摘は、直す前に自分で再現する。直したら、比較と定理を通し直して push し、PR の本文も合わせる。
+- 指摘は、直す前に自分で再現する。直したら、`sh check.sh` と `ruby walkthrough.rb` を通し直して push し、PR の本文も合わせる。
 
 ### 12. 所有者の判断を受ける
 
