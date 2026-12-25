@@ -215,7 +215,7 @@ include::self.adoc[]
 mkdir ../ahx-walkthrough && cd ../ahx-walkthrough && mkdir spec core
 awk '/^<!-- file:/ { f = $3; next }
      /^```/ && f   { if (p) f = ""; p = !p; next }
-     p             { print > f }' ../ahx/README.md
+     p             { print > f }' "$OLDPWD/README.md"
 ```
 
 ### 1. Asciidoctor の動作を見る
