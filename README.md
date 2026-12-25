@@ -97,7 +97,7 @@ ahx の規則は「上の行で定義した文書属性はどこからでも見�
 
 ```text
 core/          Blood。リーダーから HTML まで。ファイルにもネットワークにも触れない
-cli/           Blood。コマンドラインと、ファイルの読み書き
+cli/           Blood。コマンドラインと、ファイルの読み書き(段階5で作る)
 spec/          Lean。モデルと定理
 reference.rb   Ruby。同じ文書を Asciidoctor に渡す
 compare.sh     3つに同じ文書を読ませ、答えを比べる
@@ -164,7 +164,7 @@ include::self.adoc[]
 
 | 段階 | 作るもの | 終わりの条件 |
 |---|---|---|
-| 1. リーダー | walkthrough のコードを土台に、`ifndef`、`ifeval`、文書属性の値と展開、`include` の `lines` や `tags` を加える。予算は文字数で数える。各行に元のファイル名と行番号を持たせ、相対パスの解決とエラーの表示に使う | 停止と大きさの定理が通る。3者の比較が CI で動き、印のない食い違いが0件。本体にわざと入れた間違いを、比較がすべて見つける |
+| 1. リーダー | いまの試作を土台に、`ifndef`、`ifeval`、文書属性の値と展開、`include` の `lines` や `tags` を加える。予算は文字数で数える。各行に元のファイル名と行番号を持たせ、相対パスの解決とエラーの表示に使う | 停止と大きさの定理が通る。3者の比較が CI で動き、印のない食い違いが0件。本体にわざと入れた間違いを、比較がすべて見つける |
 | 2. ブロックと ASG | 見出し、リスト、区切りブロック、表。ASG の JSON 出力 | 公式テストのうち、ブロックのケースに全件合格。上の100文書で、ブロックの木が一致 |
 | 3. インライン | 強調、リンク、マクロ、本文の `{a}`、passthrough | 公式テストのうち、インラインのケースに全件合格。記号を並べた短い文字列の総当たりで、印のない食い違いが0件 |
 | 4. HTML | HTML の木と書き出し | エスケープと入れ子の定理が通る。同じ100文書で、HTML が DOM として一致 |
@@ -189,17 +189,16 @@ include::self.adoc[]
 段階1を issue に分けた。上から順に、1つの issue を1つの PR にして進める。
 
 1. [#1](https://github.com/seiei-sogen/ahx/issues/1) **所有者が決める。** Asciidoctor に[合わせない所](#asciidoctor-に合わせるところ合わせないところ)を、案のとおりにするか。答えが出るまでは、案のとおりに進める。
-2. [#2](https://github.com/seiei-sogen/ahx/issues/2) walkthrough のコードをファイルにし、3者の比較を CI で動かす。
-3. [#3](https://github.com/seiei-sogen/ahx/issues/3) 比べる文書を、短い総当たりと乱数に分け、取り込むファイルの中身も変える。
-4. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
-5. [#5](https://github.com/seiei-sogen/ahx/issues/5) 文書属性に値を持たせ、展開した文字数を予算から引く。
-6. [#6](https://github.com/seiei-sogen/ahx/issues/6) `ifeval` の式を読む。
-7. [#7](https://github.com/seiei-sogen/ahx/issues/7) 各行に行番号を持たせ、エラーの種類と位置を返す。
-8. [#8](https://github.com/seiei-sogen/ahx/issues/8) `include` で本物のファイルを読む。
-9. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
-10. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
+2. [#3](https://github.com/seiei-sogen/ahx/issues/3) 比べる文書を、短い総当たりと乱数に分け、取り込むファイルの中身も変える。
+3. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
+4. [#5](https://github.com/seiei-sogen/ahx/issues/5) 文書属性に値を持たせ、展開した文字数を予算から引く。
+5. [#6](https://github.com/seiei-sogen/ahx/issues/6) `ifeval` の式を読む。
+6. [#7](https://github.com/seiei-sogen/ahx/issues/7) 各行に行番号を持たせ、エラーの種類と位置を返す。
+7. [#8](https://github.com/seiei-sogen/ahx/issues/8) `include` で本物のファイルを読む。
+8. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
+9. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
 
-作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 2` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
+作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 3` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
 
 ## Walkthrough
 
