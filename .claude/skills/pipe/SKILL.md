@@ -199,9 +199,11 @@ PR を立てた後に気づいたことも、マージの前なら、同じ PR �
 - このスキルを頼まれたことは、PR を立ててよいという許可を含む。
 - 題は、何をどうするかを1文で言う。
 - 本文には、`Closes #<番号>`、変えたこと、このスキルの直した所、Asciidoctor に合わせなかった動作、確かめた結果、確かめていないことを書く。
-- 立てたら、`babysit` に従い、いまの先頭のコミットで CI が成功するのを見届ける。失敗したら、直してから工程11に進む。`babysit` が使う `watch-pr` は、クラウドの環境では GraphQL を断られて動かない。代わりに、次で見る。
+- 立てたら、`babysit` に従い、いまの先頭のコミットで CI が成功するのを見届ける。失敗したら、直してから工程11に進む。
+- クラウドの環境では、`gh pr` と、`babysit` が使う `watch-pr` は、GraphQL を断られて動かない。PR を立てるのも、CI を見るのも、REST で行う。
 
   ```sh
+  gh api repos/seiei-sogen/ahx/pulls -f title='<題>' -F body=@<本文のファイル> -f head=<ブランチ> -f base=main --jq .html_url
   gh api "repos/seiei-sogen/ahx/commits/$(git rev-parse HEAD)/check-runs" --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'
   ```
 
