@@ -45,7 +45,7 @@ AsciiDoc の公式仕様は[策定中](https://projects.eclipse.org/projects/asc
 |---|---|---|
 | 必ず終わり、出力の大きさは「入力 + 予算」に比例する範囲に収まる | `include` は深さしか制限しない(上限は64)。5行のファイルが、深さ14で32,767段落になる | 増やしてよい文字数の合計(予算)を制限する |
 | 生の HTML は、書き手か実行する人が明示した場所にしか出ない | `[quote,<b>x</b>]` の引用元や、`[role='a" onclick="x']` の値がそのまま出る | エスケープする |
-| 同上 | 文書属性の値を、定義の時点でエスケープする。`:a: a<b` のとき、`ifeval::["{a}" == "a<b"]` は偽になる | 値は書かれたとおりに持つので、真になる |
+| 同上 | 文書属性の値を、定義の時点でエスケープする。`:a: a<b` のとき、`ifeval::["{a}" == "a<b"]` は偽になり、`include::{a}.adoc[]` は `a<b.adoc` を取り込まない | 値は書かれたとおりに持つので、真になり、取り込む |
 | 生の HTML の中を除いて、タグは正しく入れ子になる | `*a _b* c_` が `<strong>a <em>b</strong> c</em>` になる | 入れ子になる形で出す。どの記号を優先するかは段階3で決める |
 
 ### 読む順序が違うので合わない
@@ -190,7 +190,7 @@ include::self.adoc[]
 9. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
 10. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
 
-作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 2` のように issue の番号を渡すと、調査から PR まで進む。マージは、所有者が頼んだときだけ行う。
+作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 2` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
 
 ## Walkthrough
 
@@ -212,7 +212,7 @@ include::self.adoc[]
 このリポジトリのディレクトリで次を実行すると、隣に作業用のディレクトリができ、以下に出てくるファイルが README から取り出されて入る。手で写す必要はない。
 
 ```sh
-mkdir ../ahx-walkthrough && cd ../ahx-walkthrough && mkdir spec core
+mkdir -p ../ahx-walkthrough/spec ../ahx-walkthrough/core && cd ../ahx-walkthrough &&
 awk '/^<!-- file:/ { f = $3; next }
      /^```/ && f   { if (p) f = ""; p = !p; next }
      p             { print > f }' "$OLDPWD/README.md"
@@ -445,7 +445,7 @@ leanprover/lean4:v4.35.0
 info: Ahx.lean:97:0: 'parse_size' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
-表示された3つは Lean の標準の公理である。証明に穴があれば、ここに `sorryAx` が出る。
+表示された3つは Lean の標準の公理である。この定理の証明に穴があれば、ここに `sorryAx` が出る。
 
 ### 3. 本体を書く
 
