@@ -27,6 +27,8 @@ Blood のコードを Lean で直接証明する手段は、いまのところ�
 
 ## Asciidoctor に合わせるところ、合わせないところ
 
+合わせない所は、まだ案である。所有者の答えを [#1](https://github.com/seiei-sogen/ahx/issues/1) で待っている。
+
 AsciiDoc の公式仕様は[策定中](https://projects.eclipse.org/projects/asciidoc.asciidoc-lang)で、最初の版が承認されるまでは Asciidoctor の動作が言語の定義とされている。ahx も Asciidoctor 2.0.26 を基準にする。
 
 以下の説明には、次の構文が出てくる。
@@ -43,6 +45,7 @@ AsciiDoc の公式仕様は[策定中](https://projects.eclipse.org/projects/asc
 |---|---|---|
 | 必ず終わり、出力の大きさは「入力 + 予算」に比例する範囲に収まる | `include` は深さしか制限しない(上限は64)。5行のファイルが、深さ14で32,767段落になる | 増やしてよい文字数の合計(予算)を制限する |
 | 生の HTML は、書き手か実行する人が明示した場所にしか出ない | `[quote,<b>x</b>]` の引用元や、`[role='a" onclick="x']` の値がそのまま出る | エスケープする |
+| 同上 | 文書属性の値を、定義の時点でエスケープする。`:a: a<b` のとき、`ifeval::["{a}" == "a<b"]` は偽になる | 値は書かれたとおりに持つので、真になる |
 | 生の HTML の中を除いて、タグは正しく入れ子になる | `*a _b* c_` が `<strong>a <em>b</strong> c</em>` になる | 入れ子になる形で出す。どの記号を優先するかは段階3で決める |
 
 ### 読む順序が違うので合わない
@@ -171,6 +174,23 @@ include::self.adoc[]
 - [acdc](https://github.com/nlopes/acdc)(Rust)。文法を PEG で書き、`include` の総量にも上限を設けている。
 - [asciidoc-parser](https://github.com/asciidoc-rs/asciidoc-parser)(Rust)。article の文法を一通り実装している。
 - [`pkg/md`](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/md)(Blood)。Blood に付属する Markdown パーサーで、コードの組み立て方の手本にする。
+
+## 次にやること
+
+段階1を issue に分けた。上から順に、1つの issue を1つの PR にして進める。
+
+1. [#1](https://github.com/seiei-sogen/ahx/issues/1) **所有者が決める。** Asciidoctor に[合わせない所](#asciidoctor-に合わせるところ合わせないところ)を、案のとおりにするか。答えが出るまでは、案のとおりに進める。
+2. [#2](https://github.com/seiei-sogen/ahx/issues/2) walkthrough のコードをファイルにし、3者の比較を CI で動かす。
+3. [#3](https://github.com/seiei-sogen/ahx/issues/3) 比べる文書を、短い総当たりと乱数に分け、取り込むファイルの中身も変える。
+4. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
+5. [#5](https://github.com/seiei-sogen/ahx/issues/5) 文書属性に値を持たせ、展開した文字数を予算から引く。
+6. [#6](https://github.com/seiei-sogen/ahx/issues/6) `ifeval` の式を読む。
+7. [#7](https://github.com/seiei-sogen/ahx/issues/7) 各行に元のファイル名と行番号を持たせ、エラーの種類と位置を返す。
+8. [#8](https://github.com/seiei-sogen/ahx/issues/8) `include` で本物のファイルを読む。
+9. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
+10. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
+
+作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 2` のように issue の番号を渡すと、調査から PR まで進む。マージは、所有者が頼んだときだけ行う。
 
 ## Walkthrough
 
