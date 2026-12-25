@@ -107,6 +107,7 @@ https://github.com/seiei-sogen/ahx/issues/2[issue #2] を、1つの PR で終わ
 |起きること |確かめたこと |どうするか
 
 |`curl … \| sh` の取得に失敗する |GitHub Actions の既定のシェルでは、この行は成功と扱われる |いったんファイルに落としてから動かす
+|配布元が、一時的に 503 を返す |PR を立てた後の CI が、`setup.sh` の最初の `curl` で1度失敗した |`curl --retry 3` にする。503 を1回だけ返すサーバーで試すと成功し、返し続けるサーバーでは失敗した
 |`ubuntu-latest` が指す版が変わる |GitHub の文書は 24.04、runner-images の README は 26.04 と書いている。clang の版も18から21に変わる |`ubuntu-24.04` に固定する
 |`gem install` に書き込みの権限がない |24.04 の Ruby 3.2.3 を root でない利用者が動かすと失敗し、`--user-install` を付けると入った |`--user-install` を付ける
 |===
@@ -309,7 +310,7 @@ https://github.com/seiei-sogen/ahx/issues/2[issue #2] を、1つの PR で終わ
 
 |10 |18:36
 |プレイブック opening-a-pr、babysit
-|`watch-pr` が動かなかったので、CI は REST で見た。
+|`watch-pr` が動かなかったので、CI は REST で見た。文書だけを変えたコミットの CI が、配布元の 503 で失敗した。`setup.sh` を直した。
 |===
 
 == セルフレビュー

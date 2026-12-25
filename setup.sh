@@ -7,14 +7,14 @@ asciidoctor=$(sed -n "s/^gem 'asciidoctor', '\(.*\)'.*/\1/p" reference.rb)
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 # curl … | sh と書くと、取得に失敗しても成功と扱われる
-curl -fsSL -o "$tmp/blood.sh" https://raw.githubusercontent.com/anomalyco/blood/v$blood/tools/install/install.sh
+curl -fsSL --retry 3 -o "$tmp/blood.sh" https://raw.githubusercontent.com/anomalyco/blood/v$blood/tools/install/install.sh
 sh "$tmp/blood.sh" --version "$blood"
 
 if ! command -v zstd > /dev/null; then
   apt-get update
   apt-get install -y zstd
 fi
-curl -fsSL -o "$tmp/lean.tar.zst" "https://github.com/leanprover/lean4/releases/download/v$lean/lean-$lean-linux.tar.zst"
+curl -fsSL --retry 3 -o "$tmp/lean.tar.zst" "https://github.com/leanprover/lean4/releases/download/v$lean/lean-$lean-linux.tar.zst"
 mkdir -p ~/lean
 tar --zstd -xf "$tmp/lean.tar.zst" -C ~/lean --strip-components=1
 
