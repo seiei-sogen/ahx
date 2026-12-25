@@ -43,7 +43,7 @@ AsciiDoc の公式仕様は[策定中](https://projects.eclipse.org/projects/asc
 
 | 証明する性質 | Asciidoctor 2.0.26 | ahx |
 |---|---|---|
-| 必ず終わり、出力の大きさは「入力 + 予算」に比例する範囲に収まる | `include` は深さしか制限しない(上限は64)。5行のファイルが、深さ14で32,767段落になる | 増やしてよい文字数の合計(予算)を制限する |
+| 必ず終わり、出力の大きさは「入力 + 予算」に比例する範囲に収まる | `include` は深さしか制限しない(上限は64)。5行のファイルの中の1段落が、深さ14で32,767段落に増える | 増やしてよい文字数の合計(予算)を制限する |
 | 生の HTML は、書き手か実行する人が明示した場所にしか出ない | `[quote,<b>x</b>]` の引用元や、`[role='a" onclick="x']` の値がそのまま出る | エスケープする |
 | 同上 | 文書属性の値を、定義の時点でエスケープする。`:a: a<b` のとき、`ifeval::["{a}" == "a<b"]` は偽になり、`include::{a}.adoc[]` は `a<b.adoc` を取り込まない | 値は書かれたとおりに持つので、真になり、取り込む |
 | 生の HTML の中を除いて、タグは正しく入れ子になる | `*a _b* c_` が `<strong>a <em>b</strong> c</em>` になる | 入れ子になる形で出す。どの記号を優先するかは段階3で決める |
@@ -442,6 +442,8 @@ leanprover/lean4:v4.35.0
 (cd spec && lake build)
 ```
 
+出力の中に、次の行がある。
+
 ```text
 info: Ahx.lean:97:0: 'parse_size' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
@@ -620,6 +622,8 @@ echo "予算を超え、ruby と比べなかった文書: $(grep -c '"over":true
 ```sh
 sh compare.sh
 ```
+
+最後に、次の3行が出る。
 
 ```text
 lean と blood の食い違い: 0 件
