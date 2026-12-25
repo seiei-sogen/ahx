@@ -3,7 +3,6 @@ Encoding.default_external = Encoding::UTF_8   # LANG がなくても読めるよ
 require 'fileutils'
 require 'tmpdir'
 
-# 間違いの説明、本体の元のコード、書き換えた後
 MUTANTS = [
   ['コメントの中でも ifdef を処理する', 'if st.ctx == .Comment { st.feed(l); continue }', ''],
   ['include で増えた行を、予算から引かない', 'left -= body.len()', ''],
