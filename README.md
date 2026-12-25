@@ -57,7 +57,7 @@ Asciidoctor は、リストや区切りブロックの行をまとめて先読�
 | ブロックの中で文書属性を定義し、同じブロックの中の `ifdef`、`ifeval`、`include` のパスで使う | まだ見えない | 見える |
 | ブロックの最後の行で文書属性を定義し、ブロックの後の本文に `{a}` と書く | 見えない(`ifdef` からは見える) | 見える |
 | ブロックの中のコメント(`////`)や、取り込んだファイルから続くコメントに `ifdef` を書く | 効く | 効かない |
-| 閉じていない `----` の次の行に、`ifdef` や `include` を書く | 警告の位置がずれる | 開いた行を報告する |
+| `----` を閉じないまま、文書を終える | 警告の位置がずれることがある | 開いた行を報告する |
 
 1つ目の例として、次の文書を Asciidoctor に渡すと `t` が消える。
 
@@ -202,7 +202,7 @@ include::self.adoc[]
 - Blood 0.0.22(macOS 15 以降の Apple Silicon、または Linux。Clang 16 以降が必要)
 
   ```sh
-  curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+  curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
   sh install.sh --version 0.0.22
   export PATH="$HOME/.blood/bin:$PATH"
   ```
