@@ -103,6 +103,7 @@ reference.rb   Ruby。同じ文書を Asciidoctor に渡す
 compare.sh     3つに同じ文書を読ませ、答えを比べる
 mutants.rb     本体に間違いを1つずつ入れ、比較が見つけるかを見る
 check.sh       すべての検査を順に動かす
+walkthrough.rb この README の walkthrough を動かし、出力が記載のとおりかを見る
 ```
 
 モデルを書くのは、リーダー、インライン、HTML の3つに限る。リーダーの動作は行がどのブロックの中にあるかで変わるので、ブロックの始まりと終わりの規則はリーダーのモデルに含める。残りは Blood と Asciidoctor を直接比べる。
@@ -290,10 +291,11 @@ lean と ruby の食い違い: 0 件
 
 ### 5. わざと間違える
 
-**本体だけの間違い。** 予算を引き忘れたことにする。`core/reader.blood` から次の1行を消し、`sh compare.sh` を実行する。
+**本体だけの間違い。** 予算を引き忘れたことにする。`core/reader.blood` から `left -= body.len()` の行を消して比べる。
 
-```rust
-                    left -= body.len()
+```sh
+sed -i.bak '/left -= body.len()/d' core/reader.blood
+sh compare.sh || echo "終了コード $?"
 ```
 
 ```text
@@ -301,23 +303,34 @@ lean と blood の食い違い: 5317 件
 ["include::x.adoc[]","include::x.adoc[]"]	{"blocks":[{"lines":["t","include::x.adoc[]"],"name":"paragraph"}],"over":true}	{"blocks":[{"lines":["t",":a:","t"],"name":"paragraph"}],"over":false}
 lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
+終了コード 1
 ```
 
 左から、文書、モデルの答え、本体の答えである。止まるはずの2回目の `include` が、本体では展開された。定理はモデルについてのものなので、本体が間違えても通ったままである。見つけたのは、モデルと本体の比較だけである。
 
-**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度 `sh compare.sh` を実行する。
+**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
 
-- `spec/Ahx.lean` の `(st.fence l).getD (st.push l)` を `st.push l` にする。
-- `core/reader.blood` の `else if !st.fence(l) { st.push(l) }` を `else { st.push(l) }` にする。
+```sh
+mv core/reader.blood.bak core/reader.blood
+sed -i.bak 's/(st.fence l).getD (st.push l)/st.push l/' spec/Ahx.lean
+sed -i.bak 's/else if !st.fence(l) { st.push(l) }/else { st.push(l) }/' core/reader.blood
+sh compare.sh || echo "終了コード $?"
+```
 
 ```text
 lean と blood の食い違い: 0 件
 lean と ruby の食い違い: 12440 件
 ["t","----"]	{"blocks":[{"lines":["t","----"],"name":"paragraph"}],"over":false}	{"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"over":false}
 予算を超え、ruby と比べなかった文書: 5845 件
+終了コード 1
 ```
 
 定理はそのまま通り、モデルと本体も全件一致する。見つけたのは Asciidoctor との比較だけである。確かめたら、両方を元に戻す。
+
+```sh
+mv spec/Ahx.lean.bak spec/Ahx.lean
+mv core/reader.blood.bak core/reader.blood
+```
 
 **比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`mutants.rb`](mutants.rb) に並べてあり、`check.sh` が毎回1つずつ入れて確かめる。
 
