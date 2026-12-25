@@ -286,7 +286,7 @@ sh compare.sh
 ```text
 lean と blood の食い違い: 0 件
 lean と ruby の食い違い: 0 件
-予算を超え、ruby と比べなかった文書: 5317 件
+予算を超え、ruby と比べなかった文書: 5318 件
 ```
 
 かかる時間のほとんどは Asciidoctor の10秒から20秒である。`compare.sh` の `cases 5` を `cases 6` にした1,111,111通りでも、食い違いは0件だった。
