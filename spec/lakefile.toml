@@ -1,0 +1,9 @@
+name = "spec"
+defaultTargets = ["ahx-spec"]
+
+[[lean_lib]]
+name = "Ahx"
+
+[[lean_exe]]
+name = "ahx-spec"
+root = "Main"

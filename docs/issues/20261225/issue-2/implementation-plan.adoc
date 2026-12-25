@@ -147,10 +147,10 @@ https://github.com/seiei-sogen/ahx/issues/2[issue #2] を、1つの PR で終わ
 
 === 単位1 コードをファイルにし、README から消す
 
-* [ ] `core/`、`spec/`、`reference.rb`、`compare.sh` を、README の手順0のコマンドで取り出したまま置く。
-* [ ] README からコードと取り出しの説明を消し、ファイルへのリンクに替える。
-* [ ] 冒頭の「実装はまだない」と、「設計」のファイルの一覧を直す。
-* [ ] `spec/lake-manifest.json` を加え、生成物を `.gitignore` に書く。
+* [x] `core/`、`spec/`、`reference.rb`、`compare.sh` を、README の手順0のコマンドで取り出したまま置く。
+* [x] README からコードと取り出しの説明を消し、ファイルへのリンクに替える。
+* [x] 冒頭の「実装はまだない」と、「設計」のファイルの一覧を直す。
+* [x] `spec/lake-manifest.json` を加え、生成物を `.gitignore` に書く。
 
 === 単位2 1つのコマンドで検査し、間違いがあれば失敗させる
 

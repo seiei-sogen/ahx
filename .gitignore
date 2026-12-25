@@ -1,2 +1,9 @@
+# ビルドと比較で作られるもの
+.blood/
+.lake/
+/ahx
+/*.jsonl
+/*.tsv
+
 # レビュー用の worktree(スキル pipe の工程4と11で作られる)
 /.claude/worktrees/

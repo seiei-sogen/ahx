@@ -1,0 +1,20 @@
+namespace ahx
+
+pub layer Table: Files {
+    fn read(path: str) -> Option<Vec<str>> {
+        if path == "x.adoc" { .Some([":a:", "ifdef::a[]", "t", "endif::[]"]) } else { .None }
+    }
+}
+
+/// 1行に1文書(行の JSON 配列)を読み、結果の JSON を1行ずつ書く。
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()?
+    let out = std.bytes.Bytes.new()
+    provide { Table } {
+        for line in input.lines() {
+            out.push_str(std.json.encode(parse(std.json.decode<Vec<str>>(line)?, 4)))
+            out.push_byte('\n')
+        }
+    }
+    std.sys.Stdio.write_out(out.view_of())?
+}
