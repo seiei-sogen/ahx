@@ -217,7 +217,7 @@ include::self.adoc[]
 - Lean 4。[elan](https://github.com/leanprover/elan) を入れておけば、必要な版が自動で入る。
 - Asciidoctor 2.0.26。`gem install asciidoctor -v 2.0.26` で入る。
 
-Linux(x86_64)では、`sh setup.sh` が3つをまとめて入れる。その後、`~/.blood/bin` と `~/lean/bin` を `PATH` に加える。
+Linux(x86_64)では、zstd があれば、`sh setup.sh` が3つをまとめて入れる。その後、`~/.blood/bin` と `~/lean/bin` を `PATH` に加える。
 
 以下のコマンドは、このリポジトリのディレクトリで実行する。
 
