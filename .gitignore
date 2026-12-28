@@ -1,5 +1,4 @@
 /core/target/
 .lake/
-/verification/answer_comparison/results/
 
 /.claude/worktrees/

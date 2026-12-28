@@ -16,7 +16,7 @@ Rust のコードを Lean で直接証明する道具(Aeneas など)は、ahx �
 | モデルと本体の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
 | モデルと Asciidoctor の比較 | AsciiDoc の誤解 | 比べていない文書での誤解 |
 
-[`run_all_checks.sh`](verification/run_all_checks.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `run_all_checks.sh` を動かし、続けて [`verify_readme_walkthrough.rb`](verification/verify_readme_walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
+[`run_all_checks.sh`](verification/run_all_checks.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、答えと本体に間違いをわざと入れ、比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `run_all_checks.sh` を動かし、続けて [`verify_readme_walkthrough.rb`](verification/verify_readme_walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
 
 ほかの方法も検討した。
 
@@ -109,10 +109,12 @@ verification/
   run_all_checks.sh               すべての検査を順に動かす
   verify_readme_walkthrough.rb    この README の walkthrough を動かし、出力が記載のとおりかを見る
   answer_comparison/
-    compare_model_core_asciidoctor.sh        3つに同じ文書を読ませ、答えを比べる
-    answer_documents_with_asciidoctor.rb     同じ文書を Asciidoctor に渡す
+    compare_model_core_asciidoctor.rb        3つに同じ文書を読ませ、答えを比べる
+    documents_to_compare.rb                  比べる文書を作る
+    mismatches_with_model.rb                 モデルと答えの違う文書を見つけ、短くする
+    answer_documents_with_asciidoctor.rb     文書を Asciidoctor に渡す
+    detect_mistakes_injected_into_answers.rb 答えに間違いを1つずつ入れ、比較が見つけるかを見る
     detect_mistakes_injected_into_core.rb    本体に間違いを1つずつ入れ、比較が見つけるかを見る
-    results/                                 比べた文書、3つの答え、食い違い(Git には入れない)
 development_environment/
   install_tools.sh                Linux(x86_64)に道具を入れる
 ```
@@ -186,7 +188,6 @@ include::self.adoc[]
 | 4. HTML | HTML の木と書き出し。HTML の文字数の上限 | エスケープ、入れ子、文字数の上限の定理が通る。同じ100文書で、HTML が DOM として一致 |
 | 5. コマンド | `ahx doc.adoc`。`-a`、`-o`、`-s`、`-S` と、予算と HTML の上限の指定、`include` で読める範囲の制限 | 同じ100文書で、同じ引数の `asciidoctor` と同じ DOM になる |
 
-- 行の種類が30に増えると、5行までの総当たりは約2,500万通りになる。種類が増えたら総当たりは3行までにし、それより長い文書は乱数で作る。
 - 公式テストはまだ十数件しかない([swift-asciidoc の README](https://github.com/osantana-ltda/swift-asciidoc) による)。合格は必要条件にとどまる。
 - HTML を文字列ではなく DOM で比べるのは、`"` を `&quot;` と書くかどうかのような、意味の変わらない差を無視するためである。
 - 食い違いが最も多く出るのは段階3だと見ている。Asciidoctor のインライン処理は、正規表現の置き換えを決まった順に重ねたものである。文法として書き直すと、記号がもつれた文字列の扱いが変わる。
@@ -203,8 +204,8 @@ include::self.adoc[]
 
 段階1を issue に分けた。上から順に、1つの issue を1つの PR にして進める。
 
-1. [#3](https://github.com/seiei-sogen/ahx/issues/3) 比べる文書を、短い総当たりと乱数に分け、取り込むファイルの中身も変える。
-2. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
+1. [#4](https://github.com/seiei-sogen/ahx/issues/4) `ifndef` など条件の行の残りの書き方と、行末の空白、1行コメントを読む。
+2. [#14](https://github.com/seiei-sogen/ahx/issues/14) 5文字以上の `-----` と `/////` を区切りとして読み、名前に空白のある条件の行を本文として読む。
 3. [#5](https://github.com/seiei-sogen/ahx/issues/5) 文書属性に値を持たせ、展開した文字数を予算から引く。
 4. [#6](https://github.com/seiei-sogen/ahx/issues/6) `ifeval` の式を読む。
 5. [#7](https://github.com/seiei-sogen/ahx/issues/7) 各行に行番号を持たせ、エラーの種類と位置を返す。
@@ -212,7 +213,7 @@ include::self.adoc[]
 7. [#9](https://github.com/seiei-sogen/ahx/issues/9) `include` の `lines` と `tags` で、ファイルの一部だけを取り込む。ここまでで段階1が終わる。
 8. [#10](https://github.com/seiei-sogen/ahx/issues/10) 段階2に入る前に、公式テストの中身を調べ、段階2と3の終わりの条件を決め直す。
 
-作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 3` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
+作業の手順は、スキル [`pipe`](.claude/skills/pipe/SKILL.md) にまとめてある。Claude Code で `/pipe 4` のように issue の番号を渡すと、調査から PR まで進む。PR を立てる直前に、作業で分かったことをスキル自体にも反映し、同じ PR に入れる。マージは、所有者が頼んだときだけ行う。
 
 ## Walkthrough
 
@@ -230,13 +231,15 @@ Linux(x86_64)では、rustup と zstd があれば、`sh development_environment
 
 ### 1. Asciidoctor の動作を見る
 
-[`answer_documents_with_asciidoctor.rb`](verification/answer_comparison/answer_documents_with_asciidoctor.rb) は、文書を行の配列で受け取り、Asciidoctor が作ったブロックを JSON で返す。`include::x.adoc[]` は、4行の決まった中身に置き換わるようにしてある。
+[`answer_documents_with_asciidoctor.rb`](verification/answer_comparison/answer_documents_with_asciidoctor.rb) は、1行に1つの文書を JSON で受け取り、Asciidoctor が作ったブロックを JSON で返す。文書は、ファイル名から行の並びへの対応で書く。読ませるのは `main.adoc` で、ほかのファイルはそこから取り込まれる。
 
 ```sh
 ruby verification/answer_comparison/answer_documents_with_asciidoctor.rb <<'EOS'
-["////","ifdef::a[]","////","t"]
-["----","ifdef::a[]","t","endif::[]","----"]
-["t",":a:","ifdef::a[]","u","endif::[]"]
+{"main.adoc":["////","ifdef::a[]","////","t"]}
+{"main.adoc":["----","ifdef::a[]","t","endif::[]","----"]}
+{"main.adoc":["t",":a:","ifdef::a[]","u","endif::[]"]}
+{"main.adoc":["include::x.adoc[]","include::x.adoc[]","t"],"x.adoc":["////"]}
+{"main.adoc":["* t"]}
 EOS
 ```
 
@@ -244,9 +247,13 @@ EOS
 {"blocks":[{"lines":["t"],"name":"paragraph"}],"includeExceededBudget":false}
 {"blocks":[{"lines":[],"name":"listing"}],"includeExceededBudget":false}
 {"blocks":[{"lines":["t",":a:"],"name":"paragraph"}],"includeExceededBudget":false}
+{"blocks":[{"lines":["t"],"name":"paragraph"}],"includeExceededBudget":false}
+{"blocks":[{"name":"ulist"}],"includeExceededBudget":false}
 ```
 
-1つ目では、`////` の中の `ifdef` は無視された(効いていれば、あとの `t` が消える)。2つ目では、`----` の中の `ifdef` が効いて `t` が消えた。3つ目では、段落の途中の `:a:` が定義にならず、本文として残った。
+1つ目では、`////` の中の `ifdef` は無視された(効いていれば、あとの `t` が消える)。2つ目では、`----` の中の `ifdef` が効いて `t` が消えた。3つ目では、段落の途中の `:a:` が定義にならず、本文として残った。4つ目では、1回目の `include` で開いたコメントの中で、2回目の `include` が効いた。コメントを開いた `x.adoc` は、もう終わっている。その後の行では、[コメントの中でも `include` や `ifdef` が効く](#リーダーとブロックは同じ状態を見る)。取り込まれた `////` がコメントを閉じたので、`t` が残っている。5つ目のリストのように、モデルがまだ扱わないブロックは、種類だけを答える。
+
+`includeExceededBudget` は、モデルや本体と答えの形をそろえるためにある。Asciidoctor に予算はないので、いつも `false` である。
 
 ### 2. モデルの定理を確かめる
 
@@ -256,7 +263,7 @@ EOS
 
 定理 `readDocument_output_is_bounded` は、何を `include` しても、ブロックの数とその中の行数の合計が「予算 + 入力の行数」の2倍を超えないことを述べている。出力が正しいとは言っていない。何も出力しないパーサーでも、この定理は成り立つ。正しさは手順4の比較で確かめる。
 
-[`spec/Main.lean`](spec/Main.lean) は、比較用の文書を作り、標準入力の文書に答えるプログラムである。
+[`spec/Main.lean`](spec/Main.lean) は、標準入力の文書に答えるプログラムである。
 
 ```sh
 (cd spec && lake build)
@@ -265,7 +272,7 @@ EOS
 出力の中に、次の行がある。
 
 ```text
-info: Ahx.lean:138:0: 'readDocument_output_is_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ahx.lean:160:0: 'readDocument_output_is_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
 表示された3つは Lean の標準の公理である。この定理の証明に穴があれば、ここに `sorryAx` が出る。
@@ -285,29 +292,48 @@ info: Ahx.lean:138:0: 'readDocument_output_is_bounded' depends on axioms: [prope
 
 関数の名前と場合分けは、モデルにそろえてある。
 
-`read_document` は、`include` 先を読む関数を、引数 `read_include_file` で受け取る。比較では固定の表を渡し(`main.rs`)、段階5ではファイルを読む関数を渡す。
+`read_document` は、`include` 先を読む関数を、引数 `read_include_file` で受け取る。比較では文書と一緒に受け取ったファイルから探し(`main.rs`)、段階5では本物のファイルを読む関数を渡す。
 
 ### 4. 3つを突き合わせる
 
-10種類の行を5行まで並べた文書は、全部で111,111通りある。乱数で選ばず、短い順にすべて試す。こうすれば、最初に見つかった食い違いが最短の例になる。
+比べる文書は [`documents_to_compare.rb`](verification/answer_comparison/documents_to_compare.rb) が作る。どの文書も、`main.adoc` と、そこから取り込む `x.adoc`、`yあ.txt` の3つのファイルからなる。どのファイルも、次の行を並べたものである。
 
-予算は `include` 1回分の4行にしてあるので、2回目の `include` で予算が尽きる文書も含まれる。Asciidoctor には予算がないので、`includeExceededBudget` の印が付いた文書は、その比較から外す。
+| 行 | 種類 | 例 |
+|---|---|---|
+| リーダーの状態を動かす行 | 11 | `----`、`:a:`、`ifdef::a_あ-a[]` |
+| そのほかの行 | 3 | 空行、`t`、空白だけの行 |
+| 状態を動かす行に似ているが、本文として読む行 | 55 | 後ろに空白を付けた `----`、`ifdef::a[`、`ENDIF::[]`、`::` |
 
-[`compare_model_core_asciidoctor.sh`](verification/answer_comparison/compare_model_core_asciidoctor.sh) が、3つに同じ文書を読ませて、答えを比べる。食い違いが1件でもあれば、失敗で終わる。
+文書属性の名前は `a` と `a_あ-a` の2つである。片方がもう片方で始まって終わるので、名前の一部だけを比べる間違いが答えに表れる。`あ` があるので、文字数とバイト数を取り違える間違いも表れる。
+
+| ファイル | 長さ | 作り方 |
+|---|---|---|
+| `main.adoc` | 3行まで | 上の2段の14種類の総当たり。2,955通り |
+| `main.adoc` | 4行から10行 | 乱数で100,000件。その半分には、定義済みの文書属性と、開いている `ifdef` の数を答えに出す14行を続ける |
+| `x.adoc`、`yあ.txt` | 0行から9行 | 文書ごとに乱数 |
+
+乱数で選ぶ行は、8行に1行を、似ている行にする。100,000件のうち3件に1件では、ほかの行を、`include`、`////`、`ifdef` に関わる7種類だけから選ぶ。この3つが重なったときだけ出る間違いがあり、行の種類を増やすほど、重なる文書が減るからである。乱数の種は固定してあるので、いつも同じ文書になる。
+
+自分を取り込むファイルや、互いを取り込むファイルもできる。モデルは予算で止まる。予算は8行である。Asciidoctor には、`include` の処理を差し替えて、文書と一緒に渡したファイルを読ませる。差し替えると深さの上限が効かず、こうしたファイルを読み終わらないので、`include` を100回処理したところで打ち切り、答えを `null` にする。
+
+[`compare_model_core_asciidoctor.rb`](verification/answer_comparison/compare_model_core_asciidoctor.rb) が、3つに同じ文書を読ませて、答えを比べる。[印](#比較のときの扱い)が付いた文書は、Asciidoctor とは比べない。食い違いが1件でもあれば、失敗で終わる。そのときは、行の最も少ない1件を選び、食い違いが残るかぎり行を消して、短くしてから表示する。
 
 ```sh
-sh verification/answer_comparison/compare_model_core_asciidoctor.sh
+ruby verification/answer_comparison/compare_model_core_asciidoctor.rb
 ```
 
-最後に、次の3行が出る。
+最後に、次の4行が出る。
 
 ```text
-lean と rust の食い違い: 0 件
-lean と ruby の食い違い: 0 件
-予算を超え、ruby と比べなかった文書: 5317 件
+比べる文書: 102955 件
+本体の答えがモデルと違う文書: 0 件
+Asciidoctor の答えがモデルと違う文書: 0 件
+includeExceededBudget の印: 22117 件。うち、ブロックが違う文書: 21757 件
 ```
 
-かかる時間のほとんどは Asciidoctor の10秒から20秒である。`compare_model_core_asciidoctor.sh` の `cases 5` を `cases 6` にした1,111,111通りでも、食い違いは0件だった。
+印が付いた文書のうち、360件ではブロックが同じである。断った `include` がどれもコメントの中にあり、答えに出ないからである。この件数が大きく増えたら、印が広すぎて、比べるべき文書まで外している。比較はそれでは失敗しないが、件数が変われば上の記載と合わなくなり、`verify_readme_walkthrough.rb` が失敗する。
+
+かかる時間は、4コアで17秒ほどである。総当たりの行を30種類に増やしても、4コアで24秒、1コアで53秒だった。
 
 ### 5. わざと間違える
 
@@ -315,44 +341,73 @@ lean と ruby の食い違い: 0 件
 
 ```sh
 sed -i.bak '/remaining_budget -= included_lines.len()/d' core/src/read_document.rs
-sh verification/answer_comparison/compare_model_core_asciidoctor.sh || echo "終了コード $?"
+ruby verification/answer_comparison/compare_model_core_asciidoctor.rb || echo "終了コード $?"
 ```
 
+ビルドの表示と、`mut` が要らなくなったという警告に続けて、次の行が出る。
+
 ```text
-lean と rust の食い違い: 5317 件
-["include::x.adoc[]","include::x.adoc[]"]	{"blocks":[{"lines":["t","include::x.adoc[]"],"name":"paragraph"}],"includeExceededBudget":true}	{"blocks":[{"lines":["t",":a:","t"],"name":"paragraph"}],"includeExceededBudget":false}
-lean と ruby の食い違い: 0 件
-予算を超え、ruby と比べなかった文書: 5317 件
+比べる文書: 102955 件
+本体の答えがモデルと違う文書: 16722 件
+  文書: {"main.adoc":["include::x.adoc[]"],"x.adoc":["include::x.adoc[]"],"yあ.txt":[]}
+  モデルの答え: {"blocks":[{"lines":["include::x.adoc[]"],"name":"paragraph"}],"includeExceededBudget":true}
+  本体の答え: null
+Asciidoctor の答えがモデルと違う文書: 0 件
+includeExceededBudget の印: 22117 件。うち、ブロックが違う文書: 21757 件
 終了コード 1
 ```
 
-左から、文書、モデルの答え、本体の答えである。止まるはずの2回目の `include` が、本体では展開された。定理はモデルについてのものなので、本体が間違えても通ったままである。見つけたのは、モデルと本体の比較だけである。
+表示された文書の `x.adoc` は、自分を取り込む。モデルは、8回取り込んだところで予算が尽き、次の `include` を本文として残した。本体は止まらないので、比較用の入り口が100回で打ち切り、`null` と答えた。定理はモデルについてのものなので、本体が間違えても通ったままである。見つけたのは、モデルと本体の比較だけである。
 
-**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
+**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` と `////` は、段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
 
 ```sh
 mv core/src/read_document.rs.bak core/src/read_document.rs
 sed -i.bak 's/| .insideParagraph, some delimiter => .*/| .insideParagraph, some _ => appendLineToLastBlock state line/' spec/Ahx.lean
 sed -i.bak 's/(InsideParagraph, Some(delimiter)) => .*/(InsideParagraph, Some(_)) => append_line_to_last_block(state, line),/' core/src/read_document/parse_block_line.rs
-sh verification/answer_comparison/compare_model_core_asciidoctor.sh || echo "終了コード $?"
+ruby verification/answer_comparison/compare_model_core_asciidoctor.rb || echo "終了コード $?"
 ```
 
+ビルドの表示に続けて、次の行が出る。
+
 ```text
-lean と rust の食い違い: 0 件
-lean と ruby の食い違い: 12440 件
-["t","----"]	{"blocks":[{"lines":["t","----"],"name":"paragraph"}],"includeExceededBudget":false}	{"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"includeExceededBudget":false}
-予算を超え、ruby と比べなかった文書: 5845 件
+比べる文書: 102955 件
+本体の答えがモデルと違う文書: 0 件
+Asciidoctor の答えがモデルと違う文書: 14801 件
+  文書: {"main.adoc":["　  \t　","////"],"x.adoc":[],"yあ.txt":[]}
+  モデルの答え: {"blocks":[{"lines":["　  \t　","////"],"name":"paragraph"}],"includeExceededBudget":false}
+  Asciidoctor の答え: {"blocks":[{"lines":["　  \t　"],"name":"paragraph"}],"includeExceededBudget":false}
+includeExceededBudget の印: 23923 件。うち、ブロックが違う文書: 23747 件
 終了コード 1
 ```
 
-定理はそのまま通り、モデルと本体も全件一致する。見つけたのは Asciidoctor との比較だけである。確かめたら、両方を元に戻す。
+表示された文書の1行目は、空白だけの行である。空行ではないので段落になり、次の `////` は、その途中でコメントを始める。定理はそのまま通り、モデルと本体も全件一致する。見つけたのは Asciidoctor との比較だけである。確かめたら、両方を元に戻す。
 
 ```sh
 mv spec/Ahx.lean.bak spec/Ahx.lean
 mv core/src/read_document/parse_block_line.rs.bak core/src/read_document/parse_block_line.rs
 ```
 
-**比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`detect_mistakes_injected_into_core.rb`](verification/answer_comparison/detect_mistakes_injected_into_core.rb) に並べてあり、`run_all_checks.sh` が毎回1つずつ入れて確かめる。
+**比べる文書の不足。** 比べる文書が足りなければ、間違いは見つからない。その不足に気づくために、[`detect_mistakes_injected_into_core.rb`](verification/answer_comparison/detect_mistakes_injected_into_core.rb) が、本体に52種類の間違いを1つずつ入れ、どれかを比較が見逃せば失敗する。`run_all_checks.sh` が毎回動かす。取り込むファイルを、いつも4行にして動かしてみる。
+
+```sh
+sed -i.bak 's/0\.\.9/4..4/g' verification/answer_comparison/documents_to_compare.rb
+ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb || echo "終了コード $?"
+```
+
+```text
+比較が見逃した間違い:
+  予算が0になったら、空のファイルも断る
+  予算より長いファイルは、予算の行数だけ取り込む
+  断った include も、予算を使い切る
+終了コード 1
+```
+
+4行のファイルを2回取り込むと、8行の予算をちょうど使い切る。残りがあるのに断られる `include` も、空のファイルも、予算より長いファイルもなくなる。どの間違いも、その3つのどれかがないと、答えに表れない。確かめたら、元に戻す。
+
+```sh
+mv verification/answer_comparison/documents_to_compare.rb.bak verification/answer_comparison/documents_to_compare.rb
+```
 
 ### 6. 食い違いが出たら
 

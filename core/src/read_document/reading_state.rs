@@ -1,6 +1,13 @@
 use crate::document::Block;
 use std::collections::HashSet;
 
+/// コメントの中の `ifdef`、`endif`、`include` の扱い。
+#[derive(Clone, Copy, PartialEq)]
+pub enum DirectivesInComment {
+    Ignored,
+    Processed,
+}
+
 /// いま読んでいる行が、どのブロックの中にあるか。
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum BlockContext {
@@ -8,7 +15,7 @@ pub enum BlockContext {
     OutsideBlock,
     InsideParagraph,
     InsideListing,
-    InsideComment,
+    InsideComment(DirectivesInComment),
 }
 
 /// リーダーとブロックパーサーが共有する状態。
@@ -19,4 +26,5 @@ pub struct ReadingState {
     pub block_context: BlockContext,
     pub blocks: Vec<Block>,
     pub include_exceeded_budget: bool,
+    pub previous_line_include_depth: usize,
 }

@@ -1,5 +1,5 @@
 use super::extract_text_between::extract_text_between;
-use super::reading_state::{BlockContext, ReadingState};
+use super::reading_state::{BlockContext, DirectivesInComment, ReadingState};
 use crate::document::Block;
 
 enum BlockDelimiter {
@@ -32,7 +32,7 @@ fn start_delimited_block(mut state: ReadingState, delimiter: BlockDelimiter) -> 
             start_block(state, BlockContext::InsideListing, "listing", vec![])
         }
         BlockDelimiter::Comment => {
-            state.block_context = BlockContext::InsideComment;
+            state.block_context = BlockContext::InsideComment(DirectivesInComment::Ignored);
             state
         }
     }
@@ -74,8 +74,8 @@ pub fn parse_block_line(state: ReadingState, line: String) -> ReadingState {
     match (state.block_context, recognize_block_delimiter(&line)) {
         (InsideListing, Some(BlockDelimiter::Listing)) => leave_block(state),
         (InsideListing, _) => append_line_to_last_block(state, line),
-        (InsideComment, Some(BlockDelimiter::Comment)) => leave_block(state),
-        (InsideComment, _) => state,
+        (InsideComment(_), Some(BlockDelimiter::Comment)) => leave_block(state),
+        (InsideComment(_), _) => state,
         (InsideParagraph, Some(delimiter)) => start_delimited_block(state, delimiter),
         (InsideParagraph, None) if line.is_empty() => leave_block(state),
         (InsideParagraph, None) => append_line_to_last_block(state, line),

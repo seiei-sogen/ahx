@@ -17,6 +17,6 @@ Dir.mktmpdir do |repository_copy|
     end
   end
   # 手順5の最後は何も表示しないので、ソースが元に戻ったかを直接見る
-  %w[core spec].each { |directory| system 'diff', '-r', '-x', '.*', '-x', 'target', directory, "#{repository_copy}/#{directory}" or mismatch_found = true }
+  %w[core spec verification].each { |directory| system 'diff', '-r', '-x', '.*', '-x', 'target', directory, "#{repository_copy}/#{directory}" or mismatch_found = true }
 end
 exit !mismatch_found

@@ -1,0 +1,136 @@
+{
+  "issue": 3,
+  "date": "2026-12-28",
+  "base_commit": "a8200c56bd613f516f4e445dd5aa5bffc85a4c91b705c9847f4af8c983c83880",
+  "subject": {
+    "theme": "比べる文書を、3行までの総当たりと、それより長い乱数の文書に分ける。取り込むファイルの中身と長さも文書ごとに変え、いまの比較が見逃している間違いを見つける。",
+    "kind": "比較の仕組みや CI を変える。取り込んだファイルから続くコメントでは、モデルと本体の答えも変える",
+    "scope": [
+      "文書の作り方。3行までは総当たり、4行から10行までは種を固定した乱数",
+      "取り込むファイルの中身。文書ごとに、長さの違うファイルを2つ、同じ行の種類から作る",
+      "食い違った文書を、短くしてから表示する",
+      "include を100回処理したら打ち切り、答えを null にする",
+      "取り込んだファイルで開いたコメントが、ファイルの終わりを越えて続く文書で、モデルと本体を Asciidoctor に合わせる",
+      "印を付けた文書の数と、そのうち答えが違う文書の数を表示する",
+      "段落と ---- のほかのブロックは、種類だけを答える",
+      "答えを、文字列ではなく JSON の値として比べる",
+      "本体から予算を1行しか引かない間違いを、わざと入れる間違いの表に足す"
+    ],
+    "out_of_scope": [
+      "読める書き方を増やすこと(#4 から #9)",
+      "ほかのブロックやリストの項目の中のコメントで、ifdef、endif、include を処理すること(段階2)",
+      "本物のファイルを読むこと(#8)"
+    ]
+  },
+  "how": {
+    "current": [
+      {
+        "what": "比べる文書",
+        "where": "spec/Main.lean の linesToCompare と enumerateDocuments。長さの5は、compare_model_core_asciidoctor.sh の `cases 5`",
+        "limit": "行の種類が n なら、n の5乗で増える。短い順に作るので、最初の食い違いが最短の例になる。この利点は、乱数にするとなくなる"
+      },
+      {
+        "what": "取り込むファイル",
+        "where": "同じ4行が3か所にある。spec/Main.lean の readIncludeFileForComparison、core/src/main.rs の read_include_file_for_comparison、answer_documents_with_asciidoctor.rb の INCLUDED_LINES",
+        "limit": "1文書を行の配列1つで渡すので、文書ごとにファイルを変える方法がない"
+      },
+      {
+        "what": "予算",
+        "where": "spec/Main.lean の includeLineBudget と、core/src/main.rs の INCLUDE_LINE_BUDGET。どちらも4行",
+        "limit": "ファイルも4行なので、残りの予算は4か0にしかならない。引く量の間違いは、答えに表れない"
+      },
+      {
+        "what": "取り込んだファイルの終わり",
+        "where": "spec/Ahx.lean の readLines にある `includedLines ++ unreadLines` と、core/src/read_document.rs の `unread_lines.extend(...)`",
+        "limit": "取り込んだ行を残りの行につなぐので、どこでファイルが終わったかが残らない"
+      },
+      {
+        "what": "取り込んだファイルから続くコメント(Asciidoctor)",
+        "where": "reader.rb の read_lines_until が、コメントを読む間だけ @process_lines を false にする。push_include は取り込む前の true を積み、pop_include がファイルの終わりで true に戻す",
+        "limit": "ファイルの終わりを越えた後は、コメントの中でも ifdef、endif、include がどれも効く。README は ifdef しか挙げていない"
+      },
+      {
+        "what": "include の深さの上限(Asciidoctor)",
+        "where": "reader.rb の preprocess_include_directive。拡張機能に渡す分岐が、@maxdepth を調べる分岐より先にある",
+        "limit": "拡張機能で差し替えた include には、深さの上限が効かない"
+      },
+      {
+        "what": "答えの突き合わせ",
+        "where": "compare_model_core_asciidoctor.sh の `paste` と `awk -F'\\t' '$2 != $3'`、detect_mistakes_injected_into_core.rb の FileUtils.identical?",
+        "limit": "文字列で比べる。タブを、Lean は \\u0009、Rust と Ruby は \\t と書くので、中身が同じでも食い違いになる"
+      },
+      {
+        "what": "印で外す文書",
+        "where": "compare_model_core_asciidoctor.sh にある正規表現 `\"includeExceededBudget\":true`",
+        "limit": "印を増やすたびに、正規表現を足す。印の付いた文書のうち、いくつが実際に違うかは、どこにも出ない"
+      },
+      {
+        "what": "Asciidoctor のブロック",
+        "where": "answer_documents_with_asciidoctor.rb の `doc.blocks.map { |b| { lines: b.lines, name: b.context } }`",
+        "limit": "見出し、リスト、表には lines がなく、例外で止まる。どの文書で止まったかも分からない"
+      },
+      {
+        "what": "途中で止まった本体",
+        "where": "core/src/main.rs。標準入力を最後まで読み、答えをまとめて書く",
+        "limit": "止まると、答えが1つも出ない。detect_mistakes_injected_into_core.rb は、止まったものを「見つけた」と数える"
+      }
+    ],
+    "changes": {
+      "model": "spec/Ahx.lean の readLines が、行と一緒に取り込みの深さを受け取り、コメントがファイルの終わりを越えたら、残りの行でも ifdef、endif、include を処理する。定理 readDocument_output_is_bounded の文は変わらない。spec/Main.lean は、文書を作るのをやめ、答えるだけになる",
+      "body": "core/src/read_document.rs と、その下を、モデルと同じように変える。core/src/main.rs は、ファイルの表を文書と一緒に受け取り、1文書ごとに答えを書く",
+      "comparison": "compare_model_core_asciidoctor.sh を Ruby のスクリプトに替える。文書を作る所と、答えを集めて比べる所を、わざと間違いを入れる検査と共用する"
+    }
+  },
+  "why": [
+    {
+      "fact": "総当たりを3行までにし、長い文書を乱数で作ることは、行の種類が30に増えたときの対策として、最初の README から決まっていた",
+      "source": "README の「段階」の箇条書き。PR #11(90a7e30)で入った"
+    },
+    {
+      "fact": "いまの比較が「乱数で選ばず、短い順にすべて試す」のは、最初の食い違いを最短の例にするためである",
+      "source": "README の手順4"
+    },
+    {
+      "fact": "予算から1行しか引かない間違いを見逃すことは、#2 の作業で見つかり、#3 に回された",
+      "source": "docs/issues/20261225/issue-2/implementation-plan.adoc の「範囲外」、issue #3"
+    },
+    {
+      "fact": "自分を取り込むファイルを比べるようにすると、予算から引かない本体がメモリを使い切る。上限は #3 で付けることにした",
+      "source": "同じ計画の「範囲外」"
+    },
+    {
+      "fact": "比較から外す文書は、モデルが付ける印で決める。答えの一部を消して比べることはしない",
+      "source": "スキル pipe の「決まり」、README の「比較のときの扱い」"
+    },
+    {
+      "fact": "取り込んだファイルから続くコメントの扱いは、調べた時点では決まっていなかった。同じ日の 14:21 に、所有者が「全部推奨でよい」と答え、Asciidoctor に合わせることに決まった",
+      "source": "issue #1 の「決まったこと」、issue #3 の「変えること」"
+    },
+    {
+      "fact": "本体の言語、名前の付け方、ディレクトリの分け方は、所有者が2026年12月28日に決めた",
+      "source": "PR #13(a8200c5)の「所有者が決めたこと」、AGENTS.md"
+    },
+    {
+      "fact": "比較をシェルと awk で書いた理由は、どこにも書かれていない。README の1画面に収めるためだったと推測する",
+      "source": "推測。README にコードがあった頃(90a7e30)の compare.sh が、もとの形である"
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "GitHub Actions の Ruby 3.2.3 でも、同じ種から同じ文書ができるか",
+      "next_check": "手元の 3.1.6、3.2.6、3.3.6 では同じだった。push した後、README の件数との照合が通るかを `gh api repos/seiei-sogen/ahx/commits/<コミット>/check-runs` で見る"
+    },
+    {
+      "question": "コアの少ない環境でも、行の種類が30のときに1分以内で終わるか",
+      "next_check": "taskset で2コアと1コアに絞り、比較の全体を測る"
+    },
+    {
+      "question": "`ifdef::b[]` を比べる行から外すと、「最も内側の ifdef だけを見る」を見逃すという README の記述は、新しい作り方でも成り立つか",
+      "next_check": "文書の作り方を1か所ずつ壊し、見逃す間違いを数える"
+    },
+    {
+      "question": "macOS で、新しいスクリプトが動くか",
+      "next_check": "所有者の Mac で `ruby verification/verify_readme_walkthrough.rb` を動かす。ここからは確かめられない"
+    }
+  ]
+}
