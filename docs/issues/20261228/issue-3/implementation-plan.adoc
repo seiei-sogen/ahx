@@ -587,10 +587,10 @@ x: `t` `t` `t`
 
 === 単位3 文書を作って比べ、食い違いを短くして表示する
 
-* [ ] `documents_to_compare.rb` と `mismatches_with_model.rb` を作る。
-* [ ] `compare_model_core_asciidoctor.sh` を `compare_model_core_asciidoctor.rb` に替える。印ごとに、印を付けた文書の数と、そのうちブロックが違う文書の数を表示する。
-* [ ] `detect_mistakes_injected_into_answers.rb` を作る。
-* [ ] `run_all_checks.sh` と、スキル `pipe` のコマンドを合わせる。`.gitignore` から `results/` を消す。
+* [x] `documents_to_compare.rb` と `mismatches_with_model.rb` を作る。
+* [x] `compare_model_core_asciidoctor.sh` を `compare_model_core_asciidoctor.rb` に替える。印ごとに、印を付けた文書の数と、そのうちブロックが違う文書の数を表示する。
+* [x] `detect_mistakes_injected_into_answers.rb` を作る。
+* [x] `run_all_checks.sh` と、スキル `pipe` のコマンドを合わせる。`.gitignore` から `results/` を消す。
 
 終わりの条件は、`ruby verification/answer_comparison/compare_model_core_asciidoctor.rb && ruby verification/answer_comparison/detect_mistakes_injected_into_answers.rb` が成功することである。
 

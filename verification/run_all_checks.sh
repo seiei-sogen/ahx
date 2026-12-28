@@ -12,5 +12,6 @@ cd ../core
 cargo clippy -q --locked -- -D warnings
 
 cd ..
-sh verification/answer_comparison/compare_model_core_asciidoctor.sh
+ruby verification/answer_comparison/compare_model_core_asciidoctor.rb
+ruby verification/answer_comparison/detect_mistakes_injected_into_answers.rb
 ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb

@@ -22,7 +22,7 @@ issue の番号。渡されなければ、README の「次にやること」を�
 | `pre-investigation-report.json` | 事前調査。`subject`(主題と範囲)、`how`(どのコードがその動作を決めているか)、`why`(経緯と記録)、`open_questions`(未解決の問い) |
 | `implementation-plan.adoc` | 計画。現状の表、判断、単位ごとのチェックボックス、レビューと実行の記録 |
 
-このほかに、`spec/`(モデルと定理)、`core/`(本体)、比べる行、`verification/`(検査。`answer_comparison/` に、比較のスクリプトと、わざと入れる間違いの表 `detect_mistakes_injected_into_core.rb` がある)、README、このスキルの変更を1つの PR にする。
+このほかに、`spec/`(モデルと定理)、`core/`(本体)、`verification/`(検査。`answer_comparison/` に、比較のスクリプト、比べる行 `documents_to_compare.rb`、わざと入れる間違いの表 `detect_mistakes_injected_into_core.rb` がある)、README、このスキルの変更を1つの PR にする。
 
 ## 工程
 
@@ -151,10 +151,10 @@ AsciiDoc で、次の節を持たせる。
 
 **モデルと本体の答えを変える単位。**
 
-1. 「現状」の表の文書から、この単位の規則に関わる行を、比べる行(`spec/Main.lean` の `linesToCompare`)か、取り込むファイルの中身に足す。範囲から外した動作の行は、足さない。`sh verification/answer_comparison/compare_model_core_asciidoctor.sh` を実行し、Asciidoctor との食い違いが出るのを見る。出なければ、その行が狙った分岐に届いていないか、すでに扱えているかのどちらかである。どちらなのかが分かるまで、先へ進まない。
+1. 「現状」の表の文書から、この単位の規則に関わる行を、比べる行(`documents_to_compare.rb` の `LINES_TO_COMPARE`)に足す。取り込むファイルも、同じ行から作られる。範囲から外した動作の行は、足さない。`ruby verification/answer_comparison/compare_model_core_asciidoctor.rb` を実行し、Asciidoctor との食い違いが出るのを見る。出なければ、その行が狙った分岐に届いていないか、すでに扱えているかのどちらかである。どちらなのかが分かるまで、先へ進まない。
 2. モデルを直し、Asciidoctor との食い違いを0件にする。定理も通す。
 3. 本体を直し、モデルとの食い違いを0件にする。
-4. 本体に入れた規則の条件を、1つずつわざと変えた間違い(`<=` を `<` にする、最も内側だけを見る、など)を、`detect_mistakes_injected_into_core.rb` の表に足し、`sh verification/answer_comparison/compare_model_core_asciidoctor.sh && ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb` を動かす。`detect_mistakes_injected_into_core.rb` は `compare_model_core_asciidoctor.sh` が作った答えと比べるので、モデルか比べる行を変えた後は、必ず続けて動かす。見逃した間違いがあれば、比べる文書が足りない。行だけでなく、取り込むファイルの中身と長さ、予算も見直して、1に戻る。
+4. 本体に入れた規則の条件を、1つずつわざと変えた間違い(`<=` を `<` にする、最も内側だけを見る、など)を、`detect_mistakes_injected_into_core.rb` の表に足し、`ruby verification/answer_comparison/compare_model_core_asciidoctor.rb && ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb` を動かす。本体がモデルと一致していないと、入れた間違いを見つけたのかが分からないので、必ず続けて動かす。見逃した間違いがあれば、比べる文書が足りない。行だけでなく、取り込むファイルの数と長さ、予算も見直して、1に戻る。
 5. `sh verification/run_all_checks.sh` を通す。証明の穴と clippy の警告も、これが調べる。
 
 **比較の仕組みや CI を変える単位。** 工程2でいまの仕組みが見逃した間違いを、直した後にも入れ、失敗するのを見る。手元で見ればよい。CI の設定を変えたときは、push して GitHub Actions の結果も見る。
@@ -247,10 +247,9 @@ PR を立てた後に気づいたことも、マージの前なら、同じ PR �
 - 足した行が本当に処理されたかを、Asciidoctor の出力で見る。`include` 先の名前に拡張子がないと、Asciidoctor はその中の `ifdef` を処理しない。試作では、これに気づかないまま0件になっていた。
 - 予算のような上限は、比べる文書が実際に超える値にする。上限が大きすぎた試作では、予算を無視する本体も0件になった。
 - 比べる行に、`あ` のような ASCII でない文字も入れる。Lean の `String.length` は文字数、Rust の `.len()` はバイト数で、ASCII だけでは取り違えに気づけない。
-- 段階2で見出しを扱うまでは、`----` の直前に来うる本文の行を、3〜5文字にしない。Asciidoctor は2行をまとめて見出しと読み、`answer_documents_with_asciidoctor.rb` が例外で止まる。
+- 段階2で見出しを扱うまでは、`----` の直前に来うる本文の行を、3〜5文字にしない。Asciidoctor は2行をまとめて見出しと読むので、モデルとの食い違いになる。
 - 比較から外す文書は、モデルが付ける印で決める。印は、合わせないと決めた違いにだけ付ける。
-- `compare_model_core_asciidoctor.sh` では、印のほかの条件で文書を外さず、答えの一部を消して比べることもしない。両方の答えからブロックの種類を消しても、`run_all_checks.sh` と `verify_readme_walkthrough.rb` はどちらも成功し、間違いに気づけない。
-
+- 印のほかの条件で文書を外さず、答えの一部を消して比べることもしない。
 - 手でビルドして比べるときは、ビルドが失敗したらそこで止まるように、`&&` でつなぐ。失敗しても前のバイナリは残るので、古い答えのまま「一致」と出る。
 
 **証明について**
