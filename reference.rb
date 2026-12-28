@@ -4,15 +4,15 @@ require 'asciidoctor'
 require 'json'
 
 Asciidoctor::LoggerManager.logger.level = 5   # 警告を表示しない
-X = [':a:', 'ifdef::a[]', 't', 'endif::[]']
-include_x = proc do
+INCLUDED_LINES = [':a:', 'ifdef::a[]', 't', 'endif::[]']
+read_include_file_for_comparison = proc do
   include_processor do
     handles? { |target| target == 'x.adoc' }
-    process { |_doc, reader, target, attrs| reader.push_include X, target, target, 1, attrs }
+    process { |_doc, reader, target, attrs| reader.push_include INCLUDED_LINES, target, target, 1, attrs }
   end
 end
 $stdin.each_line do |line|
-  doc = Asciidoctor.load JSON.parse(line), safe: :safe, extensions: include_x
+  doc = Asciidoctor.load JSON.parse(line), safe: :safe, extensions: read_include_file_for_comparison
   blocks = doc.blocks.map { |b| { lines: b.lines, name: b.context } }
-  puts JSON.generate(blocks: blocks, over: false)   # Asciidoctor に予算はない
+  puts JSON.generate(blocks: blocks, includeExceededBudget: false)   # Asciidoctor に予算はない
 end

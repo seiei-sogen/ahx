@@ -78,7 +78,7 @@ ahx の規則は「上の行で定義した文書属性はどこからでも見�
 
 ### 比較のときの扱い
 
-合わせないと決めた違いは、起きる条件をモデルに書いておく。文書がその条件に当てはまれば、モデルは答えに印を付ける。印のある文書は Asciidoctor との比較から外し、印のない食い違いは、すべて直すべき間違いとして扱う。walkthrough に出てくる `over` が、その最初の例である。
+合わせないと決めた違いは、起きる条件をモデルに書いておく。文書がその条件に当てはまれば、モデルは答えに印を付ける。印のある文書は Asciidoctor との比較から外し、印のない食い違いは、すべて直すべき間違いとして扱う。walkthrough に出てくる `includeExceededBudget` が、その最初の例である。
 
 [Asciidoctor 自身のドキュメント](https://github.com/asciidoctor/asciidoctor/tree/v2.0.26/docs)にある `.adoc` ファイル100個をすべて調べたところ、読む順序の違いとタグの入れ子の違いが表れる文書は1つもなかった。引用ブロックは使われていないので、引用元をエスケープする影響はわかっていない。文書属性の値の持ち方が変わる文書は、1つある。`:ge: &#8805;` と定義し、本文に `{ge}` と書いて ≥ を表示している。この表示は変えない。本文に置いた値の中の文字参照を、段階3で文字として読む。
 
@@ -227,20 +227,20 @@ EOS
 ```
 
 ```json
-{"blocks":[{"lines":["t"],"name":"paragraph"}],"over":false}
-{"blocks":[{"lines":[],"name":"listing"}],"over":false}
-{"blocks":[{"lines":["t",":a:"],"name":"paragraph"}],"over":false}
+{"blocks":[{"lines":["t"],"name":"paragraph"}],"includeExceededBudget":false}
+{"blocks":[{"lines":[],"name":"listing"}],"includeExceededBudget":false}
+{"blocks":[{"lines":["t",":a:"],"name":"paragraph"}],"includeExceededBudget":false}
 ```
 
 1つ目では、`////` の中の `ifdef` は無視された(効いていれば、あとの `t` が消える)。2つ目では、`----` の中の `ifdef` が効いて `t` が消えた。3つ目では、段落の途中の `:a:` が定義にならず、本文として残った。
 
 ### 2. モデルの定理を確かめる
 
-モデルは [`spec/Ahx.lean`](spec/Ahx.lean) にある。`St` が、リーダーとブロックパーサーの共有する状態である。`feed` がブロックパーサー、`run` がリーダーにあたる。予算に収まらない `include` は本文として残し、`over` の印を付ける。文書属性の値はまだ扱わないので、予算は行数で数える。
+モデルは [`spec/Ahx.lean`](spec/Ahx.lean) にある。`ReadingState` が、リーダーとブロックパーサーの共有する状態である。`parseBlockLine` がブロックパーサー、`readLines` がリーダーにあたる。予算に収まらない `include` は本文として残し、`includeExceededBudget` の印を付ける。文書属性の値はまだ扱わないので、予算は行数で数える。
 
-`run` が必ず終わることは、`termination_by` の行を根拠に Lean が確かめている。`include` で行が増えても、その分だけ予算が減る。
+`readLines` が必ず終わることは、`termination_by` の行を根拠に Lean が確かめている。`include` で行が増えても、その分だけ予算が減る。
 
-定理 `parse_size` は、何を `include` しても、ブロックの数とその中の行数の合計が「予算 + 入力の行数」の2倍を超えないことを述べている。出力が正しいとは言っていない。何も出力しないパーサーでも、この定理は成り立つ。正しさは手順4の比較で確かめる。
+定理 `readDocument_output_is_bounded` は、何を `include` しても、ブロックの数とその中の行数の合計が「予算 + 入力の行数」の2倍を超えないことを述べている。出力が正しいとは言っていない。何も出力しないパーサーでも、この定理は成り立つ。正しさは手順4の比較で確かめる。
 
 [`spec/Main.lean`](spec/Main.lean) は、比較用の文書を作り、標準入力の文書に答えるプログラムである。
 
@@ -251,22 +251,33 @@ EOS
 出力の中に、次の行がある。
 
 ```text
-info: Ahx.lean:97:0: 'parse_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ahx.lean:138:0: 'readDocument_output_is_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
 表示された3つは Lean の標準の公理である。この定理の証明に穴があれば、ここに `sorryAx` が出る。
 
 ### 3. 本体を読む
 
-本体は [`core/src/reader.rs`](core/src/reader.rs) にある。関数の名前と場合分けは、モデルにそろえてある。
+本体は `core/src` にある。
 
-`parse` は、`include` 先を読む関数を、引数 `files` で受け取る。比較では固定の表を渡し([`core/src/main.rs`](core/src/main.rs))、段階5ではファイルを読む関数を渡す。
+| `core/src` のファイル | 中身 |
+|---|---|
+| [`main.rs`](core/src/main.rs) | 標準入力の文書に答える、比較用の入り口 |
+| [`document.rs`](core/src/document.rs) | 読んだ結果の型 |
+| [`read_document.rs`](core/src/read_document.rs) | リーダー |
+| [`read_document/reading_state.rs`](core/src/read_document/reading_state.rs) | リーダーとブロックパーサーが共有する状態 |
+| [`read_document/parse_block_line.rs`](core/src/read_document/parse_block_line.rs) | ブロックパーサー |
+| [`read_document/extract_text_between.rs`](core/src/read_document/extract_text_between.rs) | 行から、文書属性の名前や `include` のパスを取り出す |
+
+関数の名前と場合分けは、モデルにそろえてある。
+
+`read_document` は、`include` 先を読む関数を、引数 `read_include_file` で受け取る。比較では固定の表を渡し(`main.rs`)、段階5ではファイルを読む関数を渡す。
 
 ### 4. 3つを突き合わせる
 
 10種類の行を5行まで並べた文書は、全部で111,111通りある。乱数で選ばず、短い順にすべて試す。こうすれば、最初に見つかった食い違いが最短の例になる。
 
-予算は `include` 1回分の4行にしてあるので、2回目の `include` で予算が尽きる文書も含まれる。Asciidoctor には予算がないので、`over` の印が付いた文書は、その比較から外す。
+予算は `include` 1回分の4行にしてあるので、2回目の `include` で予算が尽きる文書も含まれる。Asciidoctor には予算がないので、`includeExceededBudget` の印が付いた文書は、その比較から外す。
 
 [`compare.sh`](compare.sh) が、3つに同じ文書を読ませて、答えを比べる。食い違いが1件でもあれば、失敗で終わる。
 
@@ -286,16 +297,16 @@ lean と ruby の食い違い: 0 件
 
 ### 5. わざと間違える
 
-**本体だけの間違い。** 予算を引き忘れたことにする。`core/src/reader.rs` から `left -= body.len()` の行を消して比べる。
+**本体だけの間違い。** 予算を引き忘れたことにする。`core/src/read_document.rs` から `remaining_budget -= included_lines.len()` の行を消して比べる。
 
 ```sh
-sed -i.bak '/left -= body.len()/d' core/src/reader.rs
+sed -i.bak '/remaining_budget -= included_lines.len()/d' core/src/read_document.rs
 sh compare.sh || echo "終了コード $?"
 ```
 
 ```text
 lean と rust の食い違い: 5317 件
-["include::x.adoc[]","include::x.adoc[]"]	{"blocks":[{"lines":["t","include::x.adoc[]"],"name":"paragraph"}],"over":true}	{"blocks":[{"lines":["t",":a:","t"],"name":"paragraph"}],"over":false}
+["include::x.adoc[]","include::x.adoc[]"]	{"blocks":[{"lines":["t","include::x.adoc[]"],"name":"paragraph"}],"includeExceededBudget":true}	{"blocks":[{"lines":["t",":a:","t"],"name":"paragraph"}],"includeExceededBudget":false}
 lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
 終了コード 1
@@ -306,16 +317,16 @@ lean と ruby の食い違い: 0 件
 **モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
 
 ```sh
-mv core/src/reader.rs.bak core/src/reader.rs
-sed -i.bak 's/(st.fence l).getD (st.push l)/st.push l/' spec/Ahx.lean
-sed -i.bak 's/if !self.fence(&l)/if true/' core/src/reader.rs
+mv core/src/read_document.rs.bak core/src/read_document.rs
+sed -i.bak 's/| .insideParagraph, some delimiter => .*/| .insideParagraph, some _ => appendLineToLastBlock state line/' spec/Ahx.lean
+sed -i.bak 's/(InsideParagraph, Some(delimiter)) => .*/(InsideParagraph, Some(_)) => append_line_to_last_block(state, line),/' core/src/read_document/parse_block_line.rs
 sh compare.sh || echo "終了コード $?"
 ```
 
 ```text
 lean と rust の食い違い: 0 件
 lean と ruby の食い違い: 12440 件
-["t","----"]	{"blocks":[{"lines":["t","----"],"name":"paragraph"}],"over":false}	{"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"over":false}
+["t","----"]	{"blocks":[{"lines":["t","----"],"name":"paragraph"}],"includeExceededBudget":false}	{"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"includeExceededBudget":false}
 予算を超え、ruby と比べなかった文書: 5845 件
 終了コード 1
 ```
@@ -324,7 +335,7 @@ lean と ruby の食い違い: 12440 件
 
 ```sh
 mv spec/Ahx.lean.bak spec/Ahx.lean
-mv core/src/reader.rs.bak core/src/reader.rs
+mv core/src/read_document/parse_block_line.rs.bak core/src/read_document/parse_block_line.rs
 ```
 
 **比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`mutants.rb`](mutants.rb) に並べてあり、`check.sh` が毎回1つずつ入れて確かめる。
