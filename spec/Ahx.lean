@@ -13,6 +13,12 @@ structure Block where
 structure Document where
   blocks : List Block
   includeExceededBudget : Bool
+  commentContinuedPastIncludedFile : Bool   -- Asciidoctor と比べるための印。本体の答えにはない
+
+/-- まだ読んでいない行。`includeDepth` は、もとの文書の行なら 0 で、`include` を1段たどるごとに1増える。 -/
+structure UnreadLine where
+  text : String
+  includeDepth : Nat
 
 /-- リーダーとブロックパーサーが共有する状態。 -/
 structure ReadingState where
@@ -21,6 +27,8 @@ structure ReadingState where
   blockContext : BlockContext := .outsideBlock
   blocks : List Block := []            -- 新しいものが先頭
   includeExceededBudget : Bool := false
+  lastLineIncludeDepth : Nat := 0
+  commentContinuedPastIncludedFile : Bool := false
 
 /-- `line` が `pre` で始まり `suffix` で終わるなら、間の文字列を返す。間が空なら返さない。 -/
 def extractTextBetween (pre suffix line : String) : Option String :=
@@ -74,9 +82,15 @@ def parseBlockLine (state : ReadingState) (line : String) : ReadingState :=
 
 /-- リーダー。`remainingBudget` は、`include` でまだ足してよい行数。 -/
 def readLines (readIncludeFile : String → Option (List String)) (remainingBudget : Nat)
-    (state : ReadingState) : List String → ReadingState
+    (state : ReadingState) : List UnreadLine → ReadingState
   | [] => state
-  | line :: unreadLines =>
+  | ⟨line, includeDepth⟩ :: unreadLines =>
+    -- 前の行より浅ければ、前の行を含むファイルは終わっている
+    let includedFileEnded := includeDepth < state.lastLineIncludeDepth
+    let state := { state with
+      lastLineIncludeDepth := includeDepth
+      commentContinuedPastIncludedFile := state.commentContinuedPastIncludedFile ||
+        (state.blockContext = .insideComment && includedFileEnded) }
     if state.blockContext = .insideComment then
       readLines readIncludeFile remainingBudget (parseBlockLine state line) unreadLines
     else if let some attributeName := extractTextBetween "ifdef::" "[]" line then
@@ -92,7 +106,7 @@ def readLines (readIncludeFile : String → Option (List String)) (remainingBudg
       | some includedLines =>
         if includedLines.length ≤ remainingBudget then
           readLines readIncludeFile (remainingBudget - includedLines.length) state
-            (includedLines ++ unreadLines)
+            (includedLines.map (⟨·, includeDepth + 1⟩) ++ unreadLines)
         else
           readLines readIncludeFile remainingBudget
             (parseBlockLine { state with includeExceededBudget := true } line) unreadLines
@@ -104,8 +118,9 @@ decreasing_by all_goals simp <;> omega
 def readDocument (readIncludeFile : String → Option (List String)) (includeLineBudget : Nat)
     (documentLines : List String) : Document :=
   let state := readLines readIncludeFile includeLineBudget {}
-    (documentLines.reverse.dropWhile (· = "")).reverse
-  { blocks := state.blocks.reverse, includeExceededBudget := state.includeExceededBudget }
+    ((documentLines.reverse.dropWhile (· = "")).reverse.map (⟨·, 0⟩))
+  { blocks := state.blocks.reverse, includeExceededBudget := state.includeExceededBudget,
+    commentContinuedPastIncludedFile := state.commentContinuedPastIncludedFile }
 
 def countBlocksAndLines (blocks : List Block) : Nat := (blocks.map (·.lines.length + 1)).sum
 
@@ -118,7 +133,7 @@ theorem parseBlockLine_adds_at_most_two (state : ReadingState) (line : String) :
   all_goals simp_all <;> omega
 
 theorem readLines_output_is_bounded (readIncludeFile) (remainingBudget : Nat)
-    (state : ReadingState) (lines : List String) :
+    (state : ReadingState) (lines : List UnreadLine) :
     countBlocksAndLines (readLines readIncludeFile remainingBudget state lines).blocks
       ≤ countBlocksAndLines state.blocks + 2 * (remainingBudget + lines.length) := by
   fun_induction readLines readIncludeFile remainingBudget state lines
@@ -130,7 +145,7 @@ theorem readDocument_output_is_bounded (readIncludeFile) (includeLineBudget : Na
     countBlocksAndLines (readDocument readIncludeFile includeLineBudget documentLines).blocks
       ≤ 2 * (includeLineBudget + documentLines.length) := by
   have bound := readLines_output_is_bounded readIncludeFile includeLineBudget {}
-    (documentLines.reverse.dropWhile (· = "")).reverse
+    ((documentLines.reverse.dropWhile (· = "")).reverse.map (⟨·, 0⟩))
   have := (List.dropWhile_sublist (p := (· = "")) (l := documentLines.reverse)).length_le
   simp_all [readDocument, countBlocksAndLines, List.sum_reverse]
   omega
