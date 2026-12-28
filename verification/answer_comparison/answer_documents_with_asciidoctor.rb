@@ -6,10 +6,10 @@ require 'json'
 Asciidoctor::LoggerManager.logger.level = 5   # 警告を表示しない
 $stdin.each_line do |line|
   files, include_count = JSON.parse(line), 0
-  read_include_file_for_comparison = proc do
+  register_include_processor = proc do
     include_processor do
       handles? do |target|
-        # 自分を取り込むファイルは、読み終わらない。拡張機能で差し替えた include には、Asciidoctor の深さの上限も効かない
+        # 拡張機能で差し替えた include には、Asciidoctor の深さの上限が効かず、自分を取り込むファイルを読み終わらない
         (include_count += 1) < 100 or throw :too_many_includes
         files.key? target
       end
@@ -17,8 +17,8 @@ $stdin.each_line do |line|
     end
   end
   answer = catch :too_many_includes do
-    doc = Asciidoctor.load files['main.adoc'], safe: :safe, extensions: read_include_file_for_comparison
-    # 行を持たないブロックもある。モデルの知らないブロックは、種類だけを答える
+    doc = Asciidoctor.load files['main.adoc'], safe: :safe, extensions: register_include_processor
+    # 行を持たないブロックもある
     blocks = doc.blocks.map { |b| %i[paragraph listing].include?(b.context) ? { lines: b.lines, name: b.context } : { name: b.context } }
     { blocks: blocks, includeExceededBudget: false }   # Asciidoctor に予算はない
   end

@@ -1,4 +1,4 @@
-# 比べる文書を作り、短くする。文書は、ファイル名から行の並びへの対応で表す。main.adoc を読ませ、x.adoc と y.adoc は、そこから取り込む
+# 比べる文書を作る。文書は、ファイル名から行の並びへの対応で表す。main.adoc を読ませ、x.adoc と y.adoc は、そこから取り込む
 
 LINES_TO_COMPARE = [
   # リーダーの状態を動かす行
@@ -7,7 +7,6 @@ LINES_TO_COMPARE = [
   ':a', '::', '----ではない行', '////ではない行', 'endif::ではない行', "\u3000\t\u3000"
 ].freeze
 
-# main.adoc は、3行までを総当たりにし、それより長いものを乱数で作る。取り込むファイルは、どれも乱数で作る
 def generate_documents_to_compare
   random = Random.new 3   # 種を固定し、毎回同じ文書を作る
   generate_file = ->(line_counts) { Array.new(random.rand(line_counts)) { LINES_TO_COMPARE.sample(random: random) } }
@@ -18,8 +17,8 @@ def generate_documents_to_compare
   end
 end
 
-# 1行か2行を消した文書を、すべて返す。//// の組のように、2行をまとめて消さないと短くならないものがある
-def remove_one_or_two_lines(document)
+# //// の組のように、2行をまとめて消さないと短くならないものがある
+def list_documents_with_one_or_two_lines_removed(document)
   line_positions = document.flat_map { |path, lines| lines.each_index.map { |index| [path, index] } }
   (line_positions.combination(1).to_a + line_positions.combination(2).to_a).map do |removed_positions|
     document.to_h { |path, lines| [path, lines.reject.with_index { |_, index| removed_positions.include? [path, index] }] }

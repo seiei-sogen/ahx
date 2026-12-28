@@ -1,5 +1,4 @@
 # 本体に間違いを1つずつ入れ、モデルとの比較が見つけるかを見る。リポジトリの直下で動かす
-Encoding.default_external = Encoding::UTF_8   # LANG がなくても読めるように
 require 'fileutils'
 require 'tmpdir'
 require_relative 'mismatches_with_model'
@@ -43,7 +42,7 @@ CHANGES_NOT_TO_FIND = [
 ]
 
 system 'lake', 'build', '-q', chdir: 'spec', exception: true
-document_groups = generate_documents_to_compare.each_slice(10_000).map { |documents| [documents, collect_answers(MODEL, documents)] }
+document_groups = generate_documents_to_compare.each_slice(10_000).map { |documents| [documents, collect_answers(MODEL_PROGRAM, documents)] }
 unnoticed_changes = Dir.mktmpdir do |core_copy|
   FileUtils.cp_r %w[Cargo.toml Cargo.lock rust-toolchain.toml].map { |file| "core/#{file}" }, core_copy
   (MISTAKES_TO_INJECT + CHANGES_NOT_TO_FIND).reject do |change_name, original, changed|

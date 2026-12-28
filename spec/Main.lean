@@ -16,7 +16,7 @@ def main : IO Unit := do
     let some documentLines := files["main.adoc"]? | throw (.userError "main.adoc がない")
     let document := readDocument files.get? includeLineBudget documentLines
     IO.println (json% {
-      document: { blocks: $(document.blocks), includeExceededBudget: $(document.includeExceededBudget) },
+      answer: { blocks: $(document.blocks), includeExceededBudget: $(document.includeExceededBudget) },
       intendedDifferencesFromAsciidoctor: {
         includeExceededBudget: $(document.includeExceededBudget),
         commentContinuedPastIncludedFile: $(document.commentContinuedPastIncludedFile)

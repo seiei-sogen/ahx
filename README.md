@@ -58,7 +58,7 @@ Asciidoctor は、リストや区切りブロックの行をまとめて先読�
 | 書き方 | Asciidoctor 2.0.26 | ahx |
 |---|---|---|
 | ブロックの中で文書属性を定義し、同じブロックの中の `ifdef`、`ifeval`、`include` のパスで使う | まだ見えない | 見える |
-| リストの中で文書属性を定義し、リストのすぐ後の `ifdef`、`ifeval`、`include` のパスで使う | まだ見えない | 見える |
+| リストの項目の中(`+` でつないだブロックなど)で文書属性を定義し、リストのすぐ後の `ifdef`、`ifeval`、`include` のパスで使う | まだ見えない | 見える |
 | ブロックの最後の行か、`[comment]` を付けたブロックの直前で文書属性を定義し、後の本文に `{a}` と書く | 見えない | 見える |
 | ブロックの中のコメント(`////`)や、取り込んだファイルから続くコメントに `ifdef`、`endif`、`include` を書く | 効く | 効かない |
 | `----` を閉じないまま、文書を終える | 警告の位置がずれることがある | 開いた行を報告する |
@@ -78,12 +78,14 @@ ahx の規則は「上の行で定義した文書属性はどこからでも見�
 
 ### 比較のときの扱い
 
-合わせないと決めた違いは、起きる条件をモデルに書いておく。文書がその条件に当てはまれば、モデルは答えに印を付ける。印のある文書は Asciidoctor との比較から外し、印のない食い違いは、すべて直すべき間違いとして扱う。いまの印は、次の2つである。
+合わせないと決めた違いは、起きる条件をモデルに書いておく。文書がその条件に当てはまれば、モデルは答えと一緒に印を出す。印のある文書は Asciidoctor との比較から外し、印のない食い違いは、すべて直すべき間違いとして扱う。いまの印は、次の2つである。
 
 | 印 | 付ける文書 |
 |---|---|
 | `includeExceededBudget` | 予算に収まらない `include` があり、本文として残した |
 | `commentContinuedPastIncludedFile` | 取り込んだファイルで開いたコメントが、ファイルの終わりを越えて続いた |
+
+`includeExceededBudget` は本体の答えにもあり、モデルと本体の比較では、これが同じかも見る。
 
 [Asciidoctor 自身のドキュメント](https://github.com/asciidoctor/asciidoctor/tree/v2.0.26/docs)にある `.adoc` ファイル100個をすべて調べたところ、読む順序の違いとタグの入れ子の違いが表れる文書は1つもなかった。引用ブロックは使われていないので、引用元をエスケープする影響はわかっていない。文書属性の値の持ち方が変わる文書は、1つある。`:ge: &#8805;` と定義し、本文に `{ge}` と書いて ≥ を表示している。この表示は変えない。本文に置いた値の中の文字参照を、段階3で文字として読む。
 
@@ -246,7 +248,9 @@ EOS
 {"blocks":[{"name":"ulist"}],"includeExceededBudget":false}
 ```
 
-1つ目では、`////` の中の `ifdef` は無視された(効いていれば、あとの `t` が消える)。2つ目では、`----` の中の `ifdef` が効いて `t` が消えた。3つ目では、段落の途中の `:a:` が定義にならず、本文として残った。4つ目では、1回目の `include` で開いたコメントの中で、2回目の `include` が効いた。取り込まれた `////` がコメントを閉じたので、`t` が残っている。5つ目のリストのように、モデルがまだ扱わないブロックは、種類だけを答える。
+1つ目では、`////` の中の `ifdef` は無視された(効いていれば、あとの `t` が消える)。2つ目では、`----` の中の `ifdef` が効いて `t` が消えた。3つ目では、段落の途中の `:a:` が定義にならず、本文として残った。4つ目では、1回目の `include` で開いたコメントの中で、2回目の `include` が効いた。取り込まれた `////` がコメントを閉じたので、`t` が残っている。ahx はここを合わせず、モデルが[印](#比較のときの扱い)を付ける。5つ目のリストのように、モデルがまだ扱わないブロックは、種類だけを答える。
+
+`includeExceededBudget` は、モデルや本体と答えの形をそろえるためにある。Asciidoctor に予算はないので、いつも `false` である。
 
 ### 2. モデルの定理を確かめる
 
@@ -265,7 +269,7 @@ EOS
 出力の中に、次の行がある。
 
 ```text
-info: Ahx.lean:153:0: 'readDocument_output_is_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ahx.lean:152:0: 'readDocument_output_is_bounded' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
 表示された3つは Lean の標準の公理である。この定理の証明に穴があれば、ここに `sorryAx` が出る。
@@ -297,7 +301,7 @@ info: Ahx.lean:153:0: 'readDocument_output_is_bounded' depends on axioms: [prope
 | `main.adoc` | 4行から10行 | 乱数で100,000件 |
 | `x.adoc`、`y.adoc` | 0行から4行 | 文書ごとに乱数 |
 
-乱数の種は固定してあるので、いつも同じ文書になる。自分を取り込むファイルや、互いを取り込むファイルもできる。Asciidoctor はそれを読み終わらないので、`include` を100回処理したところで打ち切り、答えを `null` にする。モデルは予算で止まる。予算は4行である。
+乱数の種は固定してあるので、いつも同じ文書になる。自分を取り込むファイルや、互いを取り込むファイルもできる。モデルは予算で止まる。予算は4行である。Asciidoctor には、`include` の処理を差し替えて、文書と一緒に渡したファイルを読ませる。差し替えると深さの上限が効かず、こうしたファイルを読み終わらないので、`include` を100回処理したところで打ち切り、答えを `null` にする。
 
 [`compare_model_core_asciidoctor.rb`](verification/answer_comparison/compare_model_core_asciidoctor.rb) が、3つに同じ文書を読ませて、答えを比べる。[印](#比較のときの扱い)が付いた文書は、Asciidoctor とは比べない。食い違いが1件でもあれば、失敗で終わる。そのときは最初の1件を選び、食い違いが残るかぎり行を消して、短くしてから表示する。
 
@@ -315,9 +319,9 @@ commentContinuedPastIncludedFile の印: 2947 件。うち、ブロックが違�
 includeExceededBudget の印: 8140 件。うち、ブロックが違う文書: 8140 件
 ```
 
-`commentContinuedPastIncludedFile` の印は、コメントがファイルの終わりを越えた文書のすべてに付く。越えた先に `ifdef` などがなければ、Asciidoctor と同じ答えになる。印が広すぎて、同じ答えになる文書まで比較から外していれば、印の付いた件数と、ブロックが違う件数の差が開く。
+`commentContinuedPastIncludedFile` の印は、コメントがファイルの終わりを越えた文書のすべてに付く。越えた先に `ifdef` などがなければ、Asciidoctor と同じ答えになるので、2つの件数には差がある。この差が大きく開いたら、印が広すぎて、比べるべき文書まで外している。比較は差では失敗しないが、件数が変われば上の記載と合わなくなり、`verify_readme_walkthrough.rb` が失敗する。
 
-かかる時間は、4コアで9秒ほどである。比べる行を30種類に増やしても、4コアで11秒、1コアで24秒だった。
+かかる時間は、4コアで9秒ほどである。比べる行を30種類に増やしても、4コアで11秒、1コアで25秒だった。
 
 ### 5. わざと間違える
 
@@ -327,6 +331,8 @@ includeExceededBudget の印: 8140 件。うち、ブロックが違う文書: 8
 sed -i.bak '/remaining_budget -= included_lines.len()/d' core/src/read_document.rs
 ruby verification/answer_comparison/compare_model_core_asciidoctor.rb || echo "終了コード $?"
 ```
+
+ビルドの表示と、`mut` が要らなくなったという警告に続けて、次の行が出る。
 
 ```text
 比べる文書: 106175 件
@@ -350,6 +356,8 @@ sed -i.bak 's/| .insideParagraph, some delimiter => .*/| .insideParagraph, some 
 sed -i.bak 's/(InsideParagraph, Some(delimiter)) => .*/(InsideParagraph, Some(_)) => append_line_to_last_block(state, line),/' core/src/read_document/parse_block_line.rs
 ruby verification/answer_comparison/compare_model_core_asciidoctor.rb || echo "終了コード $?"
 ```
+
+ビルドの表示に続けて、次の行が出る。
 
 ```text
 比べる文書: 106175 件

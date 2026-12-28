@@ -27,7 +27,7 @@ structure ReadingState where
   blockContext : BlockContext := .outsideBlock
   blocks : List Block := []            -- 新しいものが先頭
   includeExceededBudget : Bool := false
-  lastLineIncludeDepth : Nat := 0
+  previousLineIncludeDepth : Nat := 0
   commentContinuedPastIncludedFile : Bool := false
 
 /-- `line` が `pre` で始まり `suffix` で終わるなら、間の文字列を返す。間が空なら返さない。 -/
@@ -85,10 +85,9 @@ def readLines (readIncludeFile : String → Option (List String)) (remainingBudg
     (state : ReadingState) : List UnreadLine → ReadingState
   | [] => state
   | ⟨line, includeDepth⟩ :: unreadLines =>
-    -- 前の行より浅ければ、前の行を含むファイルは終わっている
-    let includedFileEnded := includeDepth < state.lastLineIncludeDepth
+    let includedFileEnded := includeDepth < state.previousLineIncludeDepth
     let state := { state with
-      lastLineIncludeDepth := includeDepth
+      previousLineIncludeDepth := includeDepth
       commentContinuedPastIncludedFile := state.commentContinuedPastIncludedFile ||
         (state.blockContext = .insideComment && includedFileEnded) }
     if state.blockContext = .insideComment then
