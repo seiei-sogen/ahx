@@ -26,7 +26,10 @@ def find_mismatches(program, documents, model_answers = collect_answers(MODEL_PR
   end
 end
 
-def shorten_mismatch(program, mismatch)
-  shorter_mismatch = find_mismatches(program, list_documents_with_one_or_two_lines_removed(mismatch.first)).first
-  shorter_mismatch ? shorten_mismatch(program, shorter_mismatch) : mismatch
+# 行の少ない順に読ませ、最初の食い違いを短くする。途中で止まったプログラムは、残りの文書にも答えないので、
+# 最初の1件でなければ、読まれていないだけかもしれない
+def find_and_shorten_mismatch(program, documents)
+  documents_from_shortest = documents.sort_by.with_index { |document, index| [document.values.sum(&:size), index] }
+  mismatch = find_mismatches(program, documents_from_shortest).first
+  mismatch && (find_and_shorten_mismatch(program, list_documents_with_one_or_two_lines_removed(mismatch.first)) || mismatch)
 end
