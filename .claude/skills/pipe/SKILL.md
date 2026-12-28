@@ -1,11 +1,11 @@
 ---
 name: pipe
-description: ahx の issue か、README の「次にやること」の項目を1つ、調査から PR まで進めるときに使う。AsciiDoc の書き方を新しく読めるようにする、Asciidoctor との食い違いを直す、Lean のモデルや定理を変える、Blood の本体や比較の仕組みを変える、といった作業が対象である。文書の言い回しだけを直すときは使わない。
+description: ahx の issue か、README の「次にやること」の項目を1つ、調査から PR まで進めるときに使う。AsciiDoc の書き方を新しく読めるようにする、Asciidoctor との食い違いを直す、Lean のモデルや定理を変える、Rust の本体や比較の仕組みを変える、といった作業が対象である。文書の言い回しだけを直すときは使わない。
 ---
 
 # ahx の issue を1つ、調査から PR まで進める
 
-ahx は、Lean のモデル、Blood の本体、Asciidoctor 2.0.26 の3つに同じ文書を読ませ、答えを比べながら作る。食い違いが0件でも、比べた文書が問題の動作に届いていなければ、間違いは残る。この工程の多くは、その見落としを防ぐためにある。
+ahx は、Lean のモデル、Rust の本体、Asciidoctor 2.0.26 の3つに同じ文書を読ませ、答えを比べながら作る。食い違いが0件でも、比べた文書が問題の動作に届いていなければ、間違いは残る。この工程の多くは、その見落としを防ぐためにある。
 
 ## 入力
 
@@ -22,7 +22,7 @@ issue の番号。渡されなければ、README の「次にやること」を�
 | `pre-investigation-report.json` | 事前調査。`subject`(主題と範囲)、`how`(どのコードがその動作を決めているか)、`why`(経緯と記録)、`open_questions`(未解決の問い) |
 | `implementation-plan.adoc` | 計画。現状の表、判断、単位ごとのチェックボックス、レビューと実行の記録 |
 
-このほかに、`spec/`(モデルと定理)、`core/`(本体)、比べる行、`mutants.rb`(わざと入れる間違い)、README、このスキルの変更を1つの PR にする。
+このほかに、`spec/`(モデルと定理)、`core/`(本体)、比べる行、`verification/`(検査。`answer_comparison/` に、比較のスクリプトと、わざと入れる間違いの表 `detect_mistakes_injected_into_core.rb` がある)、README、このスキルの変更を1つの PR にする。
 
 ## 工程
 
@@ -52,13 +52,13 @@ issue の番号。渡されなければ、README の「次にやること」を�
 - README を読む。ahx の決まりは「進め方」から「次にやること」までに、動かし方は walkthrough に書いてある。
 - 最新の `main` から、作業ブランチ `issue-<番号>` を切る。セッションに指定されたブランチがあれば、それを使う。
 - 成果物の2つのファイルを作り、進めながら埋める。計画には、工程3に挙げる節の見出しを先に並べ、「目的」に、目的と、それを満たす最小の変更を自分の言葉で書く。
-- 道具を入れる。手元では、README の walkthrough の手順0に従う。クラウドの環境は elan の配布元に届かないので、`sh setup.sh` を使う。もう入っていても、動かし直してよい。次の `export` は、新しいシェルのたびに要る。`BLOOD_TOOLCHAIN_AUTO=0` は、別の版の Blood を取りに行かせないため、`LANG` は、日本語を含むファイルを Ruby で読むためである。
+- 道具を入れる。手元では、README の walkthrough の手順0に従う。クラウドの環境は elan の配布元に届かないので、`sh development_environment/install_tools.sh` を使う。もう入っていても、動かし直してよい。次の `export` は、新しいシェルのたびに要る。`LANG` は、日本語を含むファイルを Ruby で読むためである。
 
   ```sh
-  export PATH="$HOME/.blood/bin:$HOME/lean/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 LANG=C.UTF-8
+  export PATH="$HOME/lean/bin:$PATH" LANG=C.UTF-8
   ```
 
-- 何も変えないうちに `sh check.sh` を実行し、成功するのを見る。
+- 何も変えないうちに `sh verification/run_all_checks.sh` を実行し、成功するのを見る。
 
 ### 1. 事前調査(`how`、`why`)
 
@@ -87,8 +87,8 @@ issue の番号。渡されなければ、README の「次にやること」を�
 - ソースからの予想と違えば、実行した結果を採る。
 - 段階1の書き方なら、[asciidoc-preprocessor](https://github.com/ggrossetie/asciidoc-preprocessor) の `compare/cases.js` にある108例から、同じ書き方の例も読ませる。JavaScript だが、実行しなくてよい。例の文書は、文字列のまま書いてある。挙げた分岐で説明できない結果が出たら、工程1に戻る。
 - 結果を規則にまとめ、計画の「判断」に書く。その文のとおりに答える短いスクリプトを書き(PR には入れない)、値と書き方を総当たりで組み合わせて、Asciidoctor と比べる。例が全部合っていても、規則が正しいとは限らない。`ifeval` では、式17個がすべて合っていた規則が、`-1` で違った。
-- 調べるときは、`safe: :unsafe` で読ませる(`asciidoctor` コマンドの既定)。`reference.rb` は `:safe` のままでよい。API の既定の `:secure` では、`include` がリンクに変わり、文書属性の値が 4096 バイトで切られる。`:safe` では、最上位の文書のディレクトリより上に出るパスが、中のパスに読み替えられる。
-- `include` は、本物のファイルで確かめる。`reference.rb` は `include` を拡張機能で差し替えているので、`lines`、`tags`、パスの解決、深さの上限など、Asciidoctor 自身の処理を通らない。
+- 調べるときは、`safe: :unsafe` で読ませる(`asciidoctor` コマンドの既定)。`answer_documents_with_asciidoctor.rb` は `:safe` のままでよい。API の既定の `:secure` では、`include` がリンクに変わり、文書属性の値が 4096 バイトで切られる。`:safe` では、最上位の文書のディレクトリより上に出るパスが、中のパスに読み替えられる。
+- `include` は、本物のファイルで確かめる。`answer_documents_with_asciidoctor.rb` は `include` を拡張機能で差し替えているので、`lines`、`tags`、パスの解決、深さの上限など、Asciidoctor 自身の処理を通らない。
 - 動作ごとに、合わせるか、合わせないかを決める。ふつうは合わせる。README の表にない「合わせない」を増やすのは、所有者の判断である。工程7で issue にし、この PR の範囲からは外す。
 
 終わりの条件。「現状」の表に、空欄がない。
@@ -124,7 +124,6 @@ AsciiDoc で、次の節を持たせる。
   - 工程0の `export` の行。
   - 「書き込みは自分の worktree の中だけにし、push、issue、PR、コメントはしない」という決まり。
   - 「検査を通しで動かすのは、1人1回まで」という決まり。3人が同時に何度も動かしたときは、4コアで24分かかった。
-  - 「本体の型だけを確かめるときは、`blood check` を使う」という決まり。root で `blood build -o /dev/null` を動かすと、`/dev/null` が普通のファイルに置き換わり、ほかの処理まで壊れる。3人のうち2人が、これをした。
 - 計画の主張を、Asciidoctor と ahx のコードを動かして確かめさせる。工程2の試作があれば、その写しも渡す。
 - 途中で止まったレビュアーがいれば、代わりを立てず、計画の「レビュー」に「脱落」と書く。
 
@@ -152,11 +151,11 @@ AsciiDoc で、次の節を持たせる。
 
 **モデルと本体の答えを変える単位。**
 
-1. 「現状」の表の文書から、この単位の規則に関わる行を、比べる行(`spec/Main.lean` の `vocab`)か、取り込むファイルの中身に足す。範囲から外した動作の行は、足さない。`sh compare.sh` を実行し、Asciidoctor との食い違いが出るのを見る。出なければ、その行が狙った分岐に届いていないか、すでに扱えているかのどちらかである。どちらなのかが分かるまで、先へ進まない。
+1. 「現状」の表の文書から、この単位の規則に関わる行を、比べる行(`spec/Main.lean` の `linesToCompare`)か、取り込むファイルの中身に足す。範囲から外した動作の行は、足さない。`sh verification/answer_comparison/compare_model_core_asciidoctor.sh` を実行し、Asciidoctor との食い違いが出るのを見る。出なければ、その行が狙った分岐に届いていないか、すでに扱えているかのどちらかである。どちらなのかが分かるまで、先へ進まない。
 2. モデルを直し、Asciidoctor との食い違いを0件にする。定理も通す。
 3. 本体を直し、モデルとの食い違いを0件にする。
-4. 本体に入れた規則の条件を、1つずつわざと変えた間違い(`<=` を `<` にする、最も内側だけを見る、など)を、`mutants.rb` の表に足し、`sh compare.sh && ruby mutants.rb` を動かす。`mutants.rb` は `compare.sh` が作った答えと比べるので、モデルか比べる行を変えた後は、必ず続けて動かす。見逃した間違いがあれば、比べる文書が足りない。行だけでなく、取り込むファイルの中身と長さ、予算も見直して、1に戻る。
-5. `sh check.sh` を通す。証明の穴と `blood lint` も、これが調べる。
+4. 本体に入れた規則の条件を、1つずつわざと変えた間違い(`<=` を `<` にする、最も内側だけを見る、など)を、`detect_mistakes_injected_into_core.rb` の表に足し、`sh verification/answer_comparison/compare_model_core_asciidoctor.sh && ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb` を動かす。`detect_mistakes_injected_into_core.rb` は `compare_model_core_asciidoctor.sh` が作った答えと比べるので、モデルか比べる行を変えた後は、必ず続けて動かす。見逃した間違いがあれば、比べる文書が足りない。行だけでなく、取り込むファイルの中身と長さ、予算も見直して、1に戻る。
+5. `sh verification/run_all_checks.sh` を通す。証明の穴と clippy の警告も、これが調べる。
 
 **比較の仕組みや CI を変える単位。** 工程2でいまの仕組みが見逃した間違いを、直した後にも入れ、失敗するのを見る。手元で見ればよい。CI の設定を変えたときは、push して GitHub Actions の結果も見る。
 
@@ -166,7 +165,14 @@ AsciiDoc で、次の節を持たせる。
 
 どの単位も、終わったら計画のチェックボックスを埋めて、コミットする。
 
-`ruby walkthrough.rb` は、README の walkthrough を動かし、出力が記載と違えば、両方を並べて表示する。比較そのものを壊しても `sh check.sh` は成功することがあり、それに気づけるのは、README に書いた出力だけである。出力が変わったら、理由を計画に書けるまで、README を書き換えない。
+`ruby verification/verify_readme_walkthrough.rb` は、README の walkthrough を動かし、出力が記載と違えば、両方を並べて表示する。比較そのものを壊しても `sh verification/run_all_checks.sh` は成功することがあり、それに気づけるのは、README に書いた出力だけである。出力が変わったら、理由を計画に書けるまで、README を書き換えない。walkthrough の手順1より後では、`sh` でないコードブロックは、どれも直前のコマンドの出力として照合される。ディレクトリの図のような、出力でないものは表にする。
+
+この2つは、並行に動かしてよい。同じ作業ツリーで動かすと、片方が作りかけているファイルを、もう片方が写してしまう。コミットしてから、walkthrough のほうを別の worktree で動かす。
+
+```sh
+git worktree add --detach <別の場所> HEAD
+(cd <別の場所> && ruby verification/verify_readme_walkthrough.rb)
+```
 
 ### 7. 別の issue を立てる
 
@@ -177,8 +183,8 @@ AsciiDoc で、次の節を持たせる。
 
 見る所を、回ごとに替える。
 
-1. 書いたことが、実物と合っているか。`ruby walkthrough.rb` と、工程2のスクリプトを、もう一度動かす。
-2. モデル、本体、比較の作り。モデルと本体で、名前と場合分けがそろっているか。定理の文が、計画で決めた性質を言っているか。`blast-radius` に従い、この変更が安全だと言える根拠を1つ挙げ、動かして確かめる。
+1. 書いたことが、実物と合っているか。`ruby verification/verify_readme_walkthrough.rb` と、工程2のスクリプトを、もう一度動かす。
+2. モデル、本体、比較の作り。モデルと本体で、名前と場合分けがそろっているか。触ったコードの名前、ディレクトリ構造、長さが、`AGENTS.md` の決まりに合っているか。定理の文が、計画で決めた性質を言っているか。`blast-radius` に従い、この変更が安全だと言える根拠を1つ挙げ、動かして確かめる。
 3. 読み手として、頭から読む。差分のファイルの一覧も読む。コードのコメントは `no-comments` に従って見直し、コードから読み取れない理由を書いたものだけを残す。文章は `unslop` に従って直す。
 
 直したことを、計画の「セルフレビュー」に書く。
@@ -211,7 +217,7 @@ PR を立てた後に気づいたことも、マージの前なら、同じ PR �
 ### 11. 実装を敵対的に検証する(`interrogate`)
 
 - 対象は、PR の差分。依頼文は、工程4と同じ形にする。計画と README に書いた事実のうち十数か所を、レビュアーに選ばせ、実物と突き合わせさせる。
-- 指摘は、直す前に自分で再現する。直したら、`sh check.sh` と `ruby walkthrough.rb` を通し直して push し、PR の本文も合わせる。
+- 指摘は、直す前に自分で再現する。直したら、`sh verification/run_all_checks.sh` と `ruby verification/verify_readme_walkthrough.rb` を通し直して push し、PR の本文も合わせる。
 
 ### 12. 所有者の判断を受ける
 
@@ -240,10 +246,12 @@ PR を立てた後に気づいたことも、マージの前なら、同じ PR �
 
 - 足した行が本当に処理されたかを、Asciidoctor の出力で見る。`include` 先の名前に拡張子がないと、Asciidoctor はその中の `ifdef` を処理しない。試作では、これに気づかないまま0件になっていた。
 - 予算のような上限は、比べる文書が実際に超える値にする。上限が大きすぎた試作では、予算を無視する本体も0件になった。
-- 比べる行に、`あ` のような ASCII でない文字も入れる。Lean の `String.length` は文字数、Blood の `.len()` はバイト数で、ASCII だけでは取り違えに気づけない。
-- 段階2で見出しを扱うまでは、`----` の直前に来うる本文の行を、3〜5文字にしない。Asciidoctor は2行をまとめて見出しと読み、`reference.rb` が例外で止まる。
+- 比べる行に、`あ` のような ASCII でない文字も入れる。Lean の `String.length` は文字数、Rust の `.len()` はバイト数で、ASCII だけでは取り違えに気づけない。
+- 段階2で見出しを扱うまでは、`----` の直前に来うる本文の行を、3〜5文字にしない。Asciidoctor は2行をまとめて見出しと読み、`answer_documents_with_asciidoctor.rb` が例外で止まる。
 - 比較から外す文書は、モデルが付ける印で決める。印は、合わせないと決めた違いにだけ付ける。
-- `compare.sh` では、印のほかの条件で文書を外さず、答えの一部を消して比べることもしない。両方の答えからブロックの種類を消しても、`check.sh` と `walkthrough.rb` はどちらも成功し、間違いに気づけない。
+- `compare_model_core_asciidoctor.sh` では、印のほかの条件で文書を外さず、答えの一部を消して比べることもしない。両方の答えからブロックの種類を消しても、`run_all_checks.sh` と `verify_readme_walkthrough.rb` はどちらも成功し、間違いに気づけない。
+
+- 手でビルドして比べるときは、ビルドが失敗したらそこで止まるように、`&&` でつなぐ。失敗しても前のバイナリは残るので、古い答えのまま「一致」と出る。
 
 **証明について**
 

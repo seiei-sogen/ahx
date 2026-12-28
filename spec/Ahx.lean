@@ -1,97 +1,138 @@
-/-- リーダーが知る必要のある、ブロックの文脈。 -/
-inductive Ctx where
-  | boundary | para | listing | comment
+/-- いま読んでいる行が、どのブロックの中にあるか。 -/
+inductive BlockContext where
+  | outsideBlock | insideParagraph | insideListing | insideComment
   deriving DecidableEq
+
+inductive BlockDelimiter where
+  | listing | comment
 
 structure Block where
   lines : List String
   name  : String
 
-structure Doc where
+structure Document where
   blocks : List Block
-  over   : Bool                 -- 予算に収まらない include があった
+  includeExceededBudget : Bool
 
-structure St where
-  attrs  : List String := []
-  conds  : List Bool := []      -- 開いている ifdef の真偽。内側が先頭
-  ctx    : Ctx := .boundary
-  blocks : List Block := []     -- 新しいものが先頭
-  over   : Bool := false
+/-- リーダーとブロックパーサーが共有する状態。 -/
+structure ReadingState where
+  definedAttributes : List String := []
+  openIfdefResults : List Bool := []   -- 内側が先頭
+  blockContext : BlockContext := .outsideBlock
+  blocks : List Block := []            -- 新しいものが先頭
+  includeExceededBudget : Bool := false
 
-def between (pre post l : String) : Option String :=
-  if l.startsWith pre && l.endsWith post && pre.length + post.length < l.length then
-    some ((l.drop pre.length).dropEnd post.length).toString
+/-- `line` が `pre` で始まり `suffix` で終わるなら、間の文字列を返す。間が空なら返さない。 -/
+def extractTextBetween (pre suffix line : String) : Option String :=
+  if line.startsWith pre && line.endsWith suffix && pre.length + suffix.length < line.length then
+    some ((line.drop pre.length).dropEnd suffix.length).toString
   else none
 
-def St.start (st : St) (ctx : Ctx) (name : String) (lines : List String) : St :=
-  { st with ctx, blocks := ⟨lines, name⟩ :: st.blocks }
-
-def St.push (st : St) (l : String) : St :=
-  match st.blocks with
-  | [] => st
-  | b :: bs => { st with blocks := { b with lines := b.lines ++ [l] } :: bs }
-
-/-- 段落の途中でもブロックを始める行。 -/
-def St.fence (st : St) (l : String) : Option St :=
-  if l = "----" then some (st.start .listing "listing" [])
-  else if l = "////" then some { st with ctx := .comment }
+def recognizeBlockDelimiter (line : String) : Option BlockDelimiter :=
+  if line = "----" then some .listing
+  else if line = "////" then some .comment
   else none
 
-/-- ブロックパーサー。1行で状態を1歩進める。 -/
-def feed (st : St) (l : String) : St :=
-  match st.ctx with
-  | .listing => if l = "----" then { st with ctx := .boundary } else st.push l
-  | .comment => if l = "////" then { st with ctx := .boundary } else st
-  | .para    => if l = "" then { st with ctx := .boundary } else (st.fence l).getD (st.push l)
-  | .boundary =>
-    if l = "" then st
-    else (st.fence l).getD <| match between ":!" ":" l, between ":" ":" l with
-      | some a, _ => { st with attrs := st.attrs.erase a }
-      | _, some a => { st with attrs := a :: st.attrs.erase a }
-      | _, _      => st.start .para "paragraph" [l]
+def startBlock (state : ReadingState) (blockContext : BlockContext) (name : String)
+    (lines : List String) : ReadingState :=
+  { state with blockContext, blocks := ⟨lines, name⟩ :: state.blocks }
 
-/-- リーダー。`budget` は `include` で足してよい行数の合計。 -/
-def run (files : String → Option (List String)) (budget : Nat) (st : St) : List String → St
-  | [] => st
-  | l :: rest =>
-    if st.ctx = .comment then run files budget (feed st l) rest
-    else if let some a := between "ifdef::" "[]" l then
-      run files budget { st with conds := st.attrs.contains a :: st.conds } rest
-    else if l = "endif::[]" then
-      run files budget { st with conds := st.conds.tail } rest
-    else if st.conds.contains false then run files budget st rest
-    else match (between "include::" "[]" l).bind files with
-      | some body =>
-        if body.length ≤ budget then run files (budget - body.length) st (body ++ rest)
-        else run files budget (feed { st with over := true } l) rest
-      | none => run files budget (feed st l) rest
-termination_by lines => budget + lines.length
+def startDelimitedBlock (state : ReadingState) : BlockDelimiter → ReadingState
+  | .listing => startBlock state .insideListing "listing" []
+  | .comment => { state with blockContext := .insideComment }
+
+def leaveBlock (state : ReadingState) : ReadingState :=
+  { state with blockContext := .outsideBlock }
+
+def appendLineToLastBlock (state : ReadingState) (line : String) : ReadingState :=
+  match state.blocks with
+  | [] => state
+  | last :: earlier =>
+    { state with blocks := { last with lines := last.lines ++ [line] } :: earlier }
+
+def parseLineOutsideBlock (state : ReadingState) (line : String) : ReadingState :=
+  if line = "" then state
+  else match extractTextBetween ":!" ":" line, extractTextBetween ":" ":" line with
+    | some attributeName, _ =>
+      { state with definedAttributes := state.definedAttributes.erase attributeName }
+    | _, some attributeName =>
+      { state with definedAttributes := attributeName :: state.definedAttributes.erase attributeName }
+    | _, _ => startBlock state .insideParagraph "paragraph" [line]
+
+/-- ブロックパーサー。1行を読んだ後の状態を返す。 -/
+def parseBlockLine (state : ReadingState) (line : String) : ReadingState :=
+  match state.blockContext, recognizeBlockDelimiter line with
+  | .insideListing, some .listing => leaveBlock state
+  | .insideListing, _ => appendLineToLastBlock state line
+  | .insideComment, some .comment => leaveBlock state
+  | .insideComment, _ => state
+  | .insideParagraph, some delimiter => startDelimitedBlock state delimiter
+  | .insideParagraph, none =>
+    if line = "" then leaveBlock state else appendLineToLastBlock state line
+  | .outsideBlock, some delimiter => startDelimitedBlock state delimiter
+  | .outsideBlock, none => parseLineOutsideBlock state line
+
+/-- リーダー。`remainingBudget` は、`include` でまだ足してよい行数。 -/
+def readLines (readIncludeFile : String → Option (List String)) (remainingBudget : Nat)
+    (state : ReadingState) : List String → ReadingState
+  | [] => state
+  | line :: unreadLines =>
+    if state.blockContext = .insideComment then
+      readLines readIncludeFile remainingBudget (parseBlockLine state line) unreadLines
+    else if let some attributeName := extractTextBetween "ifdef::" "[]" line then
+      let attributeIsDefined := state.definedAttributes.contains attributeName
+      readLines readIncludeFile remainingBudget
+        { state with openIfdefResults := attributeIsDefined :: state.openIfdefResults } unreadLines
+    else if line = "endif::[]" then
+      readLines readIncludeFile remainingBudget
+        { state with openIfdefResults := state.openIfdefResults.tail } unreadLines
+    else if state.openIfdefResults.contains false then
+      readLines readIncludeFile remainingBudget state unreadLines
+    else match (extractTextBetween "include::" "[]" line).bind readIncludeFile with
+      | some includedLines =>
+        if includedLines.length ≤ remainingBudget then
+          readLines readIncludeFile (remainingBudget - includedLines.length) state
+            (includedLines ++ unreadLines)
+        else
+          readLines readIncludeFile remainingBudget
+            (parseBlockLine { state with includeExceededBudget := true } line) unreadLines
+      | none => readLines readIncludeFile remainingBudget (parseBlockLine state line) unreadLines
+termination_by lines => remainingBudget + lines.length
 decreasing_by all_goals simp <;> omega
 
-/-- 文書全体を読む。末尾の空行は捨てる。 -/
-def parse (files : String → Option (List String)) (budget : Nat) (doc : List String) : Doc :=
-  let st := run files budget {} (doc.reverse.dropWhile (· = "")).reverse
-  { blocks := st.blocks.reverse, over := st.over }
+/-- 文書全体を読む。末尾の空行は捨てる。`includeLineBudget` は `include` で足してよい行数の合計。 -/
+def readDocument (readIncludeFile : String → Option (List String)) (includeLineBudget : Nat)
+    (documentLines : List String) : Document :=
+  let state := readLines readIncludeFile includeLineBudget {}
+    (documentLines.reverse.dropWhile (· = "")).reverse
+  { blocks := state.blocks.reverse, includeExceededBudget := state.includeExceededBudget }
 
-/-- ブロックの数と、その中の行数の合計。 -/
-def size (bs : List Block) : Nat := (bs.map (·.lines.length + 1)).sum
+def countBlocksAndLines (blocks : List Block) : Nat := (blocks.map (·.lines.length + 1)).sum
 
-theorem feed_size (st : St) (l : String) : size (feed st l).blocks ≤ size st.blocks + 2 := by
-  unfold feed St.fence St.push St.start size
+theorem parseBlockLine_adds_at_most_two (state : ReadingState) (line : String) :
+    countBlocksAndLines (parseBlockLine state line).blocks
+      ≤ countBlocksAndLines state.blocks + 2 := by
+  unfold parseBlockLine parseLineOutsideBlock startDelimitedBlock startBlock leaveBlock
+    appendLineToLastBlock countBlocksAndLines
   repeat' split
   all_goals simp_all <;> omega
 
-theorem run_size (files) (budget : Nat) (st : St) (ls : List String) :
-    size (run files budget st ls).blocks ≤ size st.blocks + 2 * (budget + ls.length) := by
-  fun_induction run files budget st ls
-  all_goals grind [feed_size]
+theorem readLines_output_is_bounded (readIncludeFile) (remainingBudget : Nat)
+    (state : ReadingState) (lines : List String) :
+    countBlocksAndLines (readLines readIncludeFile remainingBudget state lines).blocks
+      ≤ countBlocksAndLines state.blocks + 2 * (remainingBudget + lines.length) := by
+  fun_induction readLines readIncludeFile remainingBudget state lines
+  all_goals grind [parseBlockLine_adds_at_most_two]
 
-/-- 何を `include` しても、`size` は「予算 + 入力の行数」の2倍を超えない。 -/
-theorem parse_size (files) (budget : Nat) (doc : List String) :
-    size (parse files budget doc).blocks ≤ 2 * (budget + doc.length) := by
-  have h := run_size files budget {} (doc.reverse.dropWhile (· = "")).reverse
-  have := (List.dropWhile_sublist (p := (· = "")) (l := doc.reverse)).length_le
-  simp_all [parse, size, List.sum_reverse]
+/-- 何を `include` しても、ブロックの数とその中の行数の合計は、「予算 + 入力の行数」の2倍を超えない。 -/
+theorem readDocument_output_is_bounded (readIncludeFile) (includeLineBudget : Nat)
+    (documentLines : List String) :
+    countBlocksAndLines (readDocument readIncludeFile includeLineBudget documentLines).blocks
+      ≤ 2 * (includeLineBudget + documentLines.length) := by
+  have bound := readLines_output_is_bounded readIncludeFile includeLineBudget {}
+    (documentLines.reverse.dropWhile (· = "")).reverse
+  have := (List.dropWhile_sublist (p := (· = "")) (l := documentLines.reverse)).length_le
+  simp_all [readDocument, countBlocksAndLines, List.sum_reverse]
   omega
 
-#print axioms parse_size
+#print axioms readDocument_output_is_bounded

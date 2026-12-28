@@ -1,5 +1,0 @@
-Package {
-    name: "ahx"
-    entry: "ahx.main"
-    toolchain: "0.0.22"
-}

@@ -1,3 +1,4 @@
+# リポジトリの直下で動かす
 set -e
 
 cd spec
@@ -8,8 +9,8 @@ lake build --wfail            # sorry を見つける。example の中のもの�
 lake env lean Check.lean      # 定理の sorry、axiom、native_decide を見つける
 
 cd ../core
-blood lint
+cargo clippy -q --locked -- -D warnings
 
 cd ..
-sh compare.sh
-ruby mutants.rb
+sh verification/answer_comparison/compare_model_core_asciidoctor.sh
+ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb
