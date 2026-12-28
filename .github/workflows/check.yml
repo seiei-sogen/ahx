@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: sh setup.sh
+      - run: sh development_environment/install_tools.sh
       - run: echo "$HOME/lean/bin" >> "$GITHUB_PATH"
-      - run: sh check.sh
-      - run: ruby walkthrough.rb
+      - run: sh verification/run_all_checks.sh
+      - run: ruby verification/verify_readme_walkthrough.rb

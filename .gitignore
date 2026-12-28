@@ -1,6 +1,5 @@
 /core/target/
 .lake/
-/*.jsonl
-/*.tsv
+/verification/answer_comparison/results/
 
 /.claude/worktrees/

@@ -16,7 +16,7 @@ Rust のコードを Lean で直接証明する道具(Aeneas など)は、ahx �
 | モデルと本体の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
 | モデルと Asciidoctor の比較 | AsciiDoc の誤解 | 比べていない文書での誤解 |
 
-[`check.sh`](check.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `check.sh` を動かし、続けて [`walkthrough.rb`](walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
+[`run_all_checks.sh`](verification/run_all_checks.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `run_all_checks.sh` を動かし、続けて [`verify_readme_walkthrough.rb`](verification/verify_readme_walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
 
 ほかの方法も検討した。
 
@@ -97,15 +97,19 @@ ahx の規則は「上の行で定義した文書属性はどこからでも見�
 | HTML の木 | 要素と文字列を型で組み立て、最後に一度だけ文字列にする |
 
 ```text
-core/          Rust。リーダーから HTML まで。ファイルにもネットワークにも触れない
-cli/           Rust。コマンドラインと、ファイルの読み書き(段階5で作る)
-spec/          Lean。モデルと定理
-reference.rb   Ruby。同じ文書を Asciidoctor に渡す
-compare.sh     3つに同じ文書を読ませ、答えを比べる
-mutants.rb     本体に間違いを1つずつ入れ、比較が見つけるかを見る
-check.sh       すべての検査を順に動かす
-setup.sh       Linux(x86_64)に道具を入れる
-walkthrough.rb この README の walkthrough を動かし、出力が記載のとおりかを見る
+core/      Rust。リーダーから HTML まで。ファイルにもネットワークにも触れない
+cli/       Rust。コマンドラインと、ファイルの読み書き(段階5で作る)
+spec/      Lean。モデルと定理
+verification/
+  run_all_checks.sh               すべての検査を順に動かす
+  verify_readme_walkthrough.rb    この README の walkthrough を動かし、出力が記載のとおりかを見る
+  answer_comparison/
+    compare_model_core_asciidoctor.sh        3つに同じ文書を読ませ、答えを比べる
+    answer_documents_with_asciidoctor.rb     同じ文書を Asciidoctor に渡す
+    detect_mistakes_injected_into_core.rb    本体に間違いを1つずつ入れ、比較が見つけるかを見る
+    results/                                 比べた文書、3つの答え、食い違い(Git には入れない)
+development_environment/
+  install_tools.sh                Linux(x86_64)に道具を入れる
 ```
 
 モデルを書くのは、リーダー、インライン、HTML の3つに限る。リーダーの動作は行がどのブロックの中にあるかで変わるので、ブロックの始まりと終わりの規則はリーダーのモデルに含める。残りは本体と Asciidoctor を直接比べる。
@@ -210,16 +214,16 @@ include::self.adoc[]
 - Lean 4。[elan](https://github.com/leanprover/elan) を入れておけば、必要な版が自動で入る。
 - Asciidoctor 2.0.26。`gem install asciidoctor -v 2.0.26` で入る。
 
-Linux(x86_64)では、rustup と zstd があれば、`sh setup.sh` が3つをまとめて入れる。その後、`~/lean/bin` を `PATH` に加える。
+Linux(x86_64)では、rustup と zstd があれば、`sh development_environment/install_tools.sh` が3つをまとめて入れる。その後、`~/lean/bin` を `PATH` に加える。
 
 以下のコマンドは、このリポジトリのディレクトリで実行する。
 
 ### 1. Asciidoctor の動作を見る
 
-[`reference.rb`](reference.rb) は、文書を行の配列で受け取り、Asciidoctor が作ったブロックを JSON で返す。`include::x.adoc[]` は、4行の決まった中身に置き換わるようにしてある。
+[`answer_documents_with_asciidoctor.rb`](verification/answer_comparison/answer_documents_with_asciidoctor.rb) は、文書を行の配列で受け取り、Asciidoctor が作ったブロックを JSON で返す。`include::x.adoc[]` は、4行の決まった中身に置き換わるようにしてある。
 
 ```sh
-ruby reference.rb <<'EOS'
+ruby verification/answer_comparison/answer_documents_with_asciidoctor.rb <<'EOS'
 ["////","ifdef::a[]","////","t"]
 ["----","ifdef::a[]","t","endif::[]","----"]
 ["t",":a:","ifdef::a[]","u","endif::[]"]
@@ -279,10 +283,10 @@ info: Ahx.lean:138:0: 'readDocument_output_is_bounded' depends on axioms: [prope
 
 予算は `include` 1回分の4行にしてあるので、2回目の `include` で予算が尽きる文書も含まれる。Asciidoctor には予算がないので、`includeExceededBudget` の印が付いた文書は、その比較から外す。
 
-[`compare.sh`](compare.sh) が、3つに同じ文書を読ませて、答えを比べる。食い違いが1件でもあれば、失敗で終わる。
+[`compare_model_core_asciidoctor.sh`](verification/answer_comparison/compare_model_core_asciidoctor.sh) が、3つに同じ文書を読ませて、答えを比べる。食い違いが1件でもあれば、失敗で終わる。
 
 ```sh
-sh compare.sh
+sh verification/answer_comparison/compare_model_core_asciidoctor.sh
 ```
 
 最後に、次の3行が出る。
@@ -293,7 +297,7 @@ lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
 ```
 
-かかる時間のほとんどは Asciidoctor の10秒から20秒である。`compare.sh` の `cases 5` を `cases 6` にした1,111,111通りでも、食い違いは0件だった。
+かかる時間のほとんどは Asciidoctor の10秒から20秒である。`compare_model_core_asciidoctor.sh` の `cases 5` を `cases 6` にした1,111,111通りでも、食い違いは0件だった。
 
 ### 5. わざと間違える
 
@@ -301,7 +305,7 @@ lean と ruby の食い違い: 0 件
 
 ```sh
 sed -i.bak '/remaining_budget -= included_lines.len()/d' core/src/read_document.rs
-sh compare.sh || echo "終了コード $?"
+sh verification/answer_comparison/compare_model_core_asciidoctor.sh || echo "終了コード $?"
 ```
 
 ```text
@@ -320,7 +324,7 @@ lean と ruby の食い違い: 0 件
 mv core/src/read_document.rs.bak core/src/read_document.rs
 sed -i.bak 's/| .insideParagraph, some delimiter => .*/| .insideParagraph, some _ => appendLineToLastBlock state line/' spec/Ahx.lean
 sed -i.bak 's/(InsideParagraph, Some(delimiter)) => .*/(InsideParagraph, Some(_)) => append_line_to_last_block(state, line),/' core/src/read_document/parse_block_line.rs
-sh compare.sh || echo "終了コード $?"
+sh verification/answer_comparison/compare_model_core_asciidoctor.sh || echo "終了コード $?"
 ```
 
 ```text
@@ -338,7 +342,7 @@ mv spec/Ahx.lean.bak spec/Ahx.lean
 mv core/src/read_document/parse_block_line.rs.bak core/src/read_document/parse_block_line.rs
 ```
 
-**比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`mutants.rb`](mutants.rb) に並べてあり、`check.sh` が毎回1つずつ入れて確かめる。
+**比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`detect_mistakes_injected_into_core.rb`](verification/answer_comparison/detect_mistakes_injected_into_core.rb) に並べてあり、`run_all_checks.sh` が毎回1つずつ入れて確かめる。
 
 ### 6. 食い違いが出たら
 

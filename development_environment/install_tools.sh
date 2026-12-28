@@ -1,7 +1,7 @@
-# Linux(x86_64)に、Rust、Lean、Asciidoctor を入れる。CI と、クラウドの作業環境で使う
+# リポジトリの直下で動かす。Linux(x86_64)に、Rust、Lean、Asciidoctor を入れる。CI と、クラウドの作業環境で使う
 set -e
 lean=$(sed 's/.*:v//' spec/lean-toolchain)
-asciidoctor=$(sed -n "s/^gem 'asciidoctor', '\(.*\)'.*/\1/p" reference.rb)
+asciidoctor=$(sed -n "s/^gem 'asciidoctor', '\(.*\)'.*/\1/p" verification/answer_comparison/answer_documents_with_asciidoctor.rb)
 
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT

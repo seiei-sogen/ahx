@@ -1,10 +1,12 @@
-# 本体に間違いを1つずつ入れ、モデルとの比較が見つけるかを見る。compare.sh の後に動かす
+# 本体に間違いを1つずつ入れ、モデルとの比較が見つけるかを見る。compare_model_core_asciidoctor.sh の後に、リポジトリの直下で動かす
 Encoding.default_external = Encoding::UTF_8   # LANG がなくても読めるように
 require 'fileutils'
 require 'open3'
 require 'tmpdir'
 
-MUTANTS = [
+RESULTS = 'verification/answer_comparison/results'
+
+MISTAKES_TO_INJECT = [
   ['コメントの中でも ifdef を処理する', 'if state.block_context == BlockContext::InsideComment', 'if false'],
   ['include で増えた行を、予算から引かない', 'remaining_budget -= included_lines.len();', ''],
   ['予算ちょうどの include を断る', 'included_lines.len() <= remaining_budget', 'included_lines.len() < remaining_budget'],
@@ -20,26 +22,26 @@ MUTANTS = [
   ['段落の途中の :a: を、文書属性の定義と読む', '(InsideParagraph, None) if line.is_empty()', '(InsideParagraph, None) if extract_text_between(":", ":", &line).is_some() => parse_line_outside_block(state, line), (InsideParagraph, None) if line.is_empty()'],
 ]
 
-def core_answers_like_model?(core_copy, mutant_name)
+def core_answers_like_model?(core_copy, mistake_name)
   log, built = Open3.capture2e('cargo', 'build', '-q', '--locked', chdir: core_copy)
-  built.success? or abort "#{mutant_name}: ビルドできない\n#{log}"
-  answers = "#{core_copy}/rust.jsonl"
-  system('cargo', 'run', '-q', '--locked', chdir: core_copy, in: File.expand_path('cases.jsonl'), out: answers, err: File::NULL) &&
-    FileUtils.identical?(answers, 'lean.jsonl')
+  built.success? or abort "#{mistake_name}: ビルドできない\n#{log}"
+  answers = "#{core_copy}/rust_answers.jsonl"
+  system('cargo', 'run', '-q', '--locked', chdir: core_copy, in: File.expand_path("#{RESULTS}/documents.jsonl"), out: answers, err: File::NULL) &&
+    FileUtils.identical?(answers, "#{RESULTS}/lean_answers.jsonl")
 end
 
-missed_mutants = Dir.mktmpdir do |core_copy|
+missed_mistakes = Dir.mktmpdir do |core_copy|
   FileUtils.cp_r %w[Cargo.toml Cargo.lock rust-toolchain.toml src].map { |file| "core/#{file}" }, core_copy
-  core_answers_like_model?(core_copy, '間違いを入れない本体') or abort '間違いを入れなくても、モデルと答えが違う。先に sh compare.sh を通す'
+  core_answers_like_model?(core_copy, '間違いを入れない本体') or abort '間違いを入れなくても、モデルと答えが違う。先に compare_model_core_asciidoctor.sh を通す'
   source_by_path = Dir["#{core_copy}/src/**/*.rs"].to_h { |path| [path, File.read(path)] }
-  MUTANTS.select do |mutant_name, original, mutated|
-    source_by_path.values.sum { |source| source.scan(original).size } == 1 or abort "#{mutant_name}: 元のコードが、core/src に1か所ではない"
+  MISTAKES_TO_INJECT.select do |mistake_name, original, mutated|
+    source_by_path.values.sum { |source| source.scan(original).size } == 1 or abort "#{mistake_name}: 元のコードが、core/src に1か所ではない"
     path, source = source_by_path.find { |_, text| text.include? original }
     File.write path, source.sub(original) { mutated }
-    missed = core_answers_like_model? core_copy, mutant_name
+    missed = core_answers_like_model? core_copy, mistake_name
     File.write path, source
     missed
   end
 end
-abort "比較が見逃した間違い: #{missed_mutants.map(&:first).join('、')}" if missed_mutants.any?
-puts "わざと入れた#{MUTANTS.size}種類の間違いを、すべて見つけた"
+abort "比較が見逃した間違い: #{missed_mistakes.map(&:first).join('、')}" if missed_mistakes.any?
+puts "わざと入れた#{MISTAKES_TO_INJECT.size}種類の間違いを、すべて見つけた"
