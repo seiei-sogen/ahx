@@ -14,7 +14,8 @@ mismatch_found = [['本体の答え', CORE_PROGRAM, core_answers], ['Asciidoctor
   mismatches = find_mismatches program, documents, model_answers, answers
   puts "#{answer_name}がモデルと違う文書: #{mismatches.size} 件"
   next if mismatches.empty?
-  document, model_answer, answer = shorten_mismatch program, mismatches.first
+  mismatch_with_fewest_lines = mismatches.min_by { |mismatched_document, *| mismatched_document.values.sum(&:size) }
+  document, model_answer, answer = shorten_mismatch program, mismatch_with_fewest_lines
   puts "  文書: #{JSON.generate document}", "  モデルの答え: #{JSON.generate model_answer['answer']}", "  #{answer_name}: #{JSON.generate answer}"
   true
 end.any?

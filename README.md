@@ -293,17 +293,25 @@ info: Ahx.lean:152:0: 'readDocument_output_is_bounded' depends on axioms: [prope
 
 ### 4. 3つを突き合わせる
 
-比べる文書は [`documents_to_compare.rb`](verification/answer_comparison/documents_to_compare.rb) が作る。どの文書も、`main.adoc` と、そこから取り込む `x.adoc`、`y.adoc` の3つのファイルからなり、どのファイルも、同じ18種類の行を並べたものである。うち12種類は `----` や `ifdef::a[]` のようにリーダーの状態を動かす行で、残りは `----ではない行` のように、それに似ているが本文として読む行である。
+比べる文書は [`documents_to_compare.rb`](verification/answer_comparison/documents_to_compare.rb) が作る。どの文書も、`main.adoc` と、そこから取り込む `x.adoc`、`yあ.txt` の3つのファイルからなる。どのファイルも、次の行を並べたものである。
+
+| 行 | 種類 | 例 |
+|---|---|---|
+| リーダーの状態を動かす行 | 11 | `----`、`:a:`、`ifdef::a_あ-a[]` |
+| そのほかの行 | 3 | 空行、`t`、空白だけの行 |
+| 状態を動かす行に似ているが、本文として読む行 | 55 | 後ろに空白を付けた `----`、`ifdef::a[`、`ENDIF::[]`、`::` |
+
+文書属性の名前は `a` と `a_あ-a` の2つである。片方がもう片方で始まって終わるので、名前の一部だけを比べる間違いが答えに表れる。`あ` があるので、文字数とバイト数を取り違える間違いも表れる。
 
 | ファイル | 長さ | 作り方 |
 |---|---|---|
-| `main.adoc` | 3行まで | 総当たり。6,175通り |
-| `main.adoc` | 4行から10行 | 乱数で100,000件 |
-| `x.adoc`、`y.adoc` | 0行から4行 | 文書ごとに乱数 |
+| `main.adoc` | 3行まで | 上の2段の14種類の総当たり。2,955通り |
+| `main.adoc` | 4行から10行 | 乱数で100,000件。その半分には、定義済みの文書属性と、開いている `ifdef` の数を答えに出す14行を続ける |
+| `x.adoc`、`yあ.txt` | 0行から5行 | 文書ごとに乱数 |
 
-乱数の種は固定してあるので、いつも同じ文書になる。自分を取り込むファイルや、互いを取り込むファイルもできる。モデルは予算で止まる。予算は4行である。Asciidoctor には、`include` の処理を差し替えて、文書と一緒に渡したファイルを読ませる。差し替えると深さの上限が効かず、こうしたファイルを読み終わらないので、`include` を100回処理したところで打ち切り、答えを `null` にする。
+乱数で選ぶ行は、8行に1行を、似ている行にする。乱数の種は固定してあるので、いつも同じ文書になる。自分を取り込むファイルや、互いを取り込むファイルもできる。モデルは予算で止まる。予算は4行である。Asciidoctor には、`include` の処理を差し替えて、文書と一緒に渡したファイルを読ませる。差し替えると深さの上限が効かず、こうしたファイルを読み終わらないので、`include` を100回処理したところで打ち切り、答えを `null` にする。
 
-[`compare_model_core_asciidoctor.rb`](verification/answer_comparison/compare_model_core_asciidoctor.rb) が、3つに同じ文書を読ませて、答えを比べる。[印](#比較のときの扱い)が付いた文書は、Asciidoctor とは比べない。食い違いが1件でもあれば、失敗で終わる。そのときは最初の1件を選び、食い違いが残るかぎり行を消して、短くしてから表示する。
+[`compare_model_core_asciidoctor.rb`](verification/answer_comparison/compare_model_core_asciidoctor.rb) が、3つに同じ文書を読ませて、答えを比べる。[印](#比較のときの扱い)が付いた文書は、Asciidoctor とは比べない。食い違いが1件でもあれば、失敗で終わる。そのときは、行の最も少ない1件を選び、食い違いが残るかぎり行を消して、短くしてから表示する。
 
 ```sh
 ruby verification/answer_comparison/compare_model_core_asciidoctor.rb
@@ -312,16 +320,16 @@ ruby verification/answer_comparison/compare_model_core_asciidoctor.rb
 最後に、次の5行が出る。
 
 ```text
-比べる文書: 106175 件
+比べる文書: 102955 件
 本体の答えがモデルと違う文書: 0 件
 Asciidoctor の答えがモデルと違う文書: 0 件
-commentContinuedPastIncludedFile の印: 2947 件。うち、ブロックが違う文書: 746 件
-includeExceededBudget の印: 8140 件。うち、ブロックが違う文書: 8140 件
+commentContinuedPastIncludedFile の印: 2856 件。うち、ブロックが違う文書: 855 件
+includeExceededBudget の印: 15031 件。うち、ブロックが違う文書: 15031 件
 ```
 
 `commentContinuedPastIncludedFile` の印は、コメントがファイルの終わりを越えた文書のすべてに付く。越えた先に `ifdef` などがなければ、Asciidoctor と同じ答えになるので、2つの件数には差がある。この差が大きく開いたら、印が広すぎて、比べるべき文書まで外している。比較は差では失敗しないが、件数が変われば上の記載と合わなくなり、`verify_readme_walkthrough.rb` が失敗する。
 
-かかる時間は、4コアで9秒ほどである。比べる行を30種類に増やしても、4コアで11秒、1コアで25秒だった。
+かかる時間は、4コアで15秒ほどである。総当たりの行を30種類に増やしても、4コアで16秒、1コアで34秒だった。
 
 ### 5. わざと間違える
 
@@ -335,20 +343,20 @@ ruby verification/answer_comparison/compare_model_core_asciidoctor.rb || echo "�
 ビルドの表示と、`mut` が要らなくなったという警告に続けて、次の行が出る。
 
 ```text
-比べる文書: 106175 件
-本体の答えがモデルと違う文書: 8140 件
-  文書: {"main.adoc":["include::y.adoc[]"],"x.adoc":[],"y.adoc":["include::y.adoc[]"]}
-  モデルの答え: {"blocks":[{"lines":["include::y.adoc[]"],"name":"paragraph"}],"includeExceededBudget":true}
+比べる文書: 102955 件
+本体の答えがモデルと違う文書: 7248 件
+  文書: {"main.adoc":["include::x.adoc[]"],"x.adoc":["include::x.adoc[]"],"yあ.txt":[]}
+  モデルの答え: {"blocks":[{"lines":["include::x.adoc[]"],"name":"paragraph"}],"includeExceededBudget":true}
   本体の答え: null
 Asciidoctor の答えがモデルと違う文書: 0 件
-commentContinuedPastIncludedFile の印: 2947 件。うち、ブロックが違う文書: 746 件
-includeExceededBudget の印: 8140 件。うち、ブロックが違う文書: 8140 件
+commentContinuedPastIncludedFile の印: 2856 件。うち、ブロックが違う文書: 855 件
+includeExceededBudget の印: 15031 件。うち、ブロックが違う文書: 15031 件
 終了コード 1
 ```
 
-表示された文書の `y.adoc` は、自分を取り込む。モデルは、4回取り込んだところで予算が尽き、次の `include` を本文として残した。本体は止まらないので、比較用の入り口が100回で打ち切り、`null` と答えた。定理はモデルについてのものなので、本体が間違えても通ったままである。見つけたのは、モデルと本体の比較だけである。
+表示された文書の `x.adoc` は、自分を取り込む。モデルは、4回取り込んだところで予算が尽き、次の `include` を本文として残した。本体は止まらないので、比較用の入り口が100回で打ち切り、`null` と答えた。定理はモデルについてのものなので、本体が間違えても通ったままである。見つけたのは、モデルと本体の比較だけである。
 
-**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
+**モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` と `////` は、段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
 
 ```sh
 mv core/src/read_document.rs.bak core/src/read_document.rs
@@ -360,28 +368,28 @@ ruby verification/answer_comparison/compare_model_core_asciidoctor.rb || echo "�
 ビルドの表示に続けて、次の行が出る。
 
 ```text
-比べる文書: 106175 件
+比べる文書: 102955 件
 本体の答えがモデルと違う文書: 0 件
-Asciidoctor の答えがモデルと違う文書: 22050 件
-  文書: {"main.adoc":["t","----"],"x.adoc":[],"y.adoc":[]}
-  モデルの答え: {"blocks":[{"lines":["t","----"],"name":"paragraph"}],"includeExceededBudget":false}
-  Asciidoctor の答え: {"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"includeExceededBudget":false}
-commentContinuedPastIncludedFile の印: 1147 件。うち、ブロックが違う文書: 279 件
-includeExceededBudget の印: 9040 件。うち、ブロックが違う文書: 9040 件
+Asciidoctor の答えがモデルと違う文書: 15325 件
+  文書: {"main.adoc":["　  \t　","////"],"x.adoc":[],"yあ.txt":[]}
+  モデルの答え: {"blocks":[{"lines":["　  \t　","////"],"name":"paragraph"}],"includeExceededBudget":false}
+  Asciidoctor の答え: {"blocks":[{"lines":["　  \t　"],"name":"paragraph"}],"includeExceededBudget":false}
+commentContinuedPastIncludedFile の印: 1446 件。うち、ブロックが違う文書: 383 件
+includeExceededBudget の印: 15950 件。うち、ブロックが違う文書: 15950 件
 終了コード 1
 ```
 
-定理はそのまま通り、モデルと本体も全件一致する。見つけたのは Asciidoctor との比較だけである。確かめたら、両方を元に戻す。
+表示された文書の1行目は、空白だけの行である。空行ではないので段落になり、次の `////` は、その途中でコメントを始める。定理はそのまま通り、モデルと本体も全件一致する。見つけたのは Asciidoctor との比較だけである。確かめたら、両方を元に戻す。
 
 ```sh
 mv spec/Ahx.lean.bak spec/Ahx.lean
 mv core/src/read_document/parse_block_line.rs.bak core/src/read_document/parse_block_line.rs
 ```
 
-**比べる文書の不足。** 比べる文書が足りなければ、間違いは見つからない。その不足に気づくために、[`detect_mistakes_injected_into_core.rb`](verification/answer_comparison/detect_mistakes_injected_into_core.rb) が、本体に28種類の間違いを1つずつ入れ、どれかを比較が見逃せば失敗する。`run_all_checks.sh` が毎回動かす。取り込むファイルを、いつも4行にして動かしてみる。
+**比べる文書の不足。** 比べる文書が足りなければ、間違いは見つからない。その不足に気づくために、[`detect_mistakes_injected_into_core.rb`](verification/answer_comparison/detect_mistakes_injected_into_core.rb) が、本体に43種類の間違いを1つずつ入れ、どれかを比較が見逃せば失敗する。`run_all_checks.sh` が毎回動かす。取り込むファイルを、いつも4行にして動かしてみる。
 
 ```sh
-sed -i.bak 's/(0\.\.4)/(4..4)/g' verification/answer_comparison/documents_to_compare.rb
+sed -i.bak 's/(0\.\.5)/(4..4)/g' verification/answer_comparison/documents_to_compare.rb
 ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb || echo "終了コード $?"
 ```
 
@@ -389,11 +397,12 @@ ruby verification/answer_comparison/detect_mistakes_injected_into_core.rb || ech
 比較が見逃した間違い:
   include 1回につき、予算から1行しか引かない
   予算が0になったら、空のファイルも断る
+  予算より長いファイルは、予算の行数だけ取り込む
   断った include も、予算を使い切る
 終了コード 1
 ```
 
-予算も4行なので、最初の `include` で使い切る。その先の数え方だけが違う間違いは、答えに表れない。確かめたら、元に戻す。
+予算も4行なので、最初の `include` で使い切る。その先の数え方だけが違う間違いは、答えに表れない。予算より長いファイルもなくなるので、その扱いだけが違う間違いも表れない。確かめたら、元に戻す。
 
 ```sh
 mv verification/answer_comparison/documents_to_compare.rb.bak verification/answer_comparison/documents_to_compare.rb
