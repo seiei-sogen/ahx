@@ -580,8 +580,8 @@ x: `t` `t` `t`
 
 === 単位2 本体と Asciidoctor が、文書ごとのファイルを取り込む
 
-* [ ] `core/src/main.rs` が、単位1と同じ形の文書を読み、1文書ごとに答えを書く。`include` を100回処理したら `null` と答える。
-* [ ] `answer_documents_with_asciidoctor.rb` も同じ形の文書を読む。`include` を100回処理したら `null` と答える。段落と `----` のほかのブロックは、種類だけを答える。
+* [x] `core/src/main.rs` が、単位1と同じ形の文書を読み、1文書ごとに答えを書く。`include` を100回処理したら `null` と答える。
+* [x] `answer_documents_with_asciidoctor.rb` も同じ形の文書を読む。`include` を100回処理したら `null` と答える。段落と `----` のほかのブロックは、種類だけを答える。
 
 終わりの条件は、`(cd core && cargo fmt --check && cargo clippy -q --locked -- -D warnings)` が成功し、README の手順1に書く5つの文書に、`answer_documents_with_asciidoctor.rb` が書いたとおりに答えることである。
 
