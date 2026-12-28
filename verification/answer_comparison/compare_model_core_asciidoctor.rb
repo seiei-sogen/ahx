@@ -15,7 +15,11 @@ mismatch_found = [['本体の答え', CORE_PROGRAM, core_answers], ['Asciidoctor
   puts "#{answer_name}がモデルと違う文書: #{mismatches.size} 件"
   next if mismatches.empty?
   document, model_answer, answer = find_and_shorten_mismatch program, mismatches.map(&:first)
-  puts "  文書: #{JSON.generate document}", "  モデルの答え: #{JSON.generate model_answer}", "  #{answer_name}: #{JSON.generate answer}"
+  if document
+    puts "  文書: #{JSON.generate document}", "  モデルの答え: #{JSON.generate model_answer}", "  #{answer_name}: #{JSON.generate answer}"
+  else
+    puts '  これらの文書だけを読ませ直すと、食い違わない。includeExceededBudget の印の付いた文書で止まったか、前に読んだ文書のせいで答えが変わった'
+  end
   true
 end.any?
 
