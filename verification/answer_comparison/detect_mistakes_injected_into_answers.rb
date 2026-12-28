@@ -17,7 +17,7 @@ end
 system 'lake', 'build', '-q', chdir: 'spec', exception: true
 document = { 'main.adoc' => ['t', '----', '', BLANKS] }
 model_answer = collect_answers(MODEL_PROGRAM, [document]).first
-wrong_answers = [nil, *list_answers_with_one_part_changed(model_answer['answer'])].uniq - [model_answer['answer']]
+wrong_answers = [nil, *list_answers_with_one_part_changed(model_answer)].uniq - [model_answer]
 [CORE_PROGRAM, ASCIIDOCTOR_PROGRAM].product(wrong_answers) do |program, wrong_answer|
   find_mismatches(program, [document], [model_answer], [wrong_answer]).any? or abort "#{program.last} が間違えて答えても、比較が見逃す: #{JSON.generate wrong_answer}"
 end

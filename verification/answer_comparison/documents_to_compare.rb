@@ -18,16 +18,26 @@ LOOKALIKE_TEXT_LINES = ([*lookalike_lines, '::', ':'].uniq - [*LINES_CHANGING_ST
 # 定義済みの文書属性と、開いている ifdef の数を、答えに出す行。どちらも、後に続く行の読み方にしか表れない
 LINES_REVEALING_STATE = ['ifdef::a[]', 't', 'endif::[]', 'ifdef::a_あ-a[]', 't', 'endif::[]', *['endif::[]', 't'] * 4].freeze
 
+# include、コメント、ifdef が重なったときだけ出る間違いがある。これらの行だけの文書を混ぜておけば、行の種類を増やしても、重なりは減らない
+LINES_MIXING_INCLUDE_COMMENT_IFDEF = ['////', ':a:', 'ifdef::a[]', 'endif::[]', 'include::x.adoc[]', 'include::yあ.txt[]', 't'].freeze
+
 def generate_documents_to_compare
   random = Random.new 3   # 種を固定し、毎回同じ文書を作る
   # 似た行は8行に1行にする。増やすと、状態を動かす行の組み合わせが減り、まれな間違いが見つかりにくくなる
-  generate_line = -> { (random.rand(8).zero? ? LOOKALIKE_TEXT_LINES : LINES_TO_ENUMERATE).sample(random: random) }
-  generate_file = ->(line_counts) { Array.new(random.rand(line_counts)) { generate_line.() } }
-  short_main_files = (0..3).flat_map { |line_count| LINES_TO_ENUMERATE.repeated_permutation(line_count).to_a }
-  long_main_files = Array.new(100_000) { |index| generate_file.(4..10) + (index.even? ? LINES_REVEALING_STATE : []) }
-  (short_main_files + long_main_files).map do |main_file|
-    { 'main.adoc' => main_file, 'x.adoc' => generate_file.(0..5), 'yあ.txt' => generate_file.(0..5) }
+  generate_file = lambda do |lines, line_counts|
+    Array.new(random.rand(line_counts)) { (random.rand(8).zero? ? LOOKALIKE_TEXT_LINES : lines).sample(random: random) }
   end
+  generate_document = lambda do |lines, main_file|
+    { 'main.adoc' => main_file, 'x.adoc' => generate_file.(lines, 0..9), 'yあ.txt' => generate_file.(lines, 0..9) }
+  end
+  short_documents = (0..3).flat_map do |line_count|
+    LINES_TO_ENUMERATE.repeated_permutation(line_count).map { |main_file| generate_document.(LINES_TO_ENUMERATE, main_file) }
+  end
+  long_documents = Array.new(100_000) do |index|
+    lines = random.rand(3).zero? ? LINES_MIXING_INCLUDE_COMMENT_IFDEF : LINES_TO_ENUMERATE
+    generate_document.(lines, generate_file.(lines, 4..10) + (index.even? ? LINES_REVEALING_STATE : []))
+  end
+  short_documents + long_documents
 end
 
 # //// の組のように、2行をまとめて消さないと短くならないものがある

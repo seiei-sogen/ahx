@@ -13,14 +13,24 @@ MISTAKES_TO_INJECT = [
   ['予算より長いファイルは、予算の行数だけ取り込む', '.and_then(&read_include_file)', '.and_then(&read_include_file).map(|lines| lines.into_iter().take(include_line_budget).collect::<Vec<_>>())'],
   ['断った include も、予算を使い切る', 'state.include_exceeded_budget = true;', 'state.include_exceeded_budget = true; remaining_budget = 0;'],
   ['予算を超えても、超えた印を付けない', 'state.include_exceeded_budget = true;', ''],
-  ['取り込んだ行を逆の順に読む', 'included_lines.into_iter().rev()', 'included_lines'],
-  ['取り込んだファイルの末尾の空行を捨てる', 'included_lines.into_iter().rev()', 'included_lines.into_iter().rev().skip_while(|line| line.is_empty())'],
-  ['取り込んだファイルの中の include を捨てる', 'included_lines.into_iter().rev()', 'included_lines.into_iter().rev().filter(|line| extract_text_between("include::", "[]", line).is_none())'],
-  ['取り込んだファイルで開いたコメントを、ファイルの終わりで閉じる', 'remaining_budget -= included_lines.len();', 'remaining_budget -= included_lines.len(); if included_lines.iter().filter(|line| *line == "////").count() % 2 == 1 { unread_lines.push("////".to_string()); }'],
+  ['取り込んだ行を逆の順に読む', 'list_unread_lines(included_lines, include_depth)', 'list_unread_lines(included_lines.into_iter().rev().collect(), include_depth)'],
+  ['取り込んだファイルの末尾の空行を捨てる', 'list_unread_lines(included_lines, include_depth)', 'list_unread_lines(included_lines, include_depth).skip_while(|line| line.text.is_empty())'],
+  ['取り込んだファイルの中の include を捨てる', 'list_unread_lines(included_lines, include_depth)', 'list_unread_lines(included_lines, include_depth).filter(|line| extract_text_between("include::", "[]", &line.text).is_none())'],
   ['拡張子が .adoc でないファイルを取り込まない', '.and_then(&read_include_file)', '.filter(|path| path.ends_with(".adoc")).and_then(&read_include_file)'],
   ['ファイル名の文字数を、バイト数と取り違える', '.and_then(&read_include_file)', '.map(|path| &path[..path.chars().count()]).and_then(&read_include_file)'],
+  # 取り込んだファイルで開き、その後も続くコメント
+  ['取り込んだファイルで開いたコメントを、ファイルの終わりで閉じる', 'state.block_context = BlockContext::InsideComment(DirectivesInComment::Processed)', 'state.block_context = BlockContext::OutsideBlock'],
+  ['入れ子の include で、内側のファイルの終わりに気づかない', 'unread_line.include_depth + 1', '1'],
+  ['2つのファイルが同時に終わると、終わりに気づかない', 'include_depth < state.previous_line_include_depth', 'include_depth + 1 == state.previous_line_include_depth'],
+  ['ファイルが1度終わると、後で開いたコメントの中でも ifdef を処理する', 'state.previous_line_include_depth = include_depth;', 'state.previous_line_include_depth = state.previous_line_include_depth.max(include_depth);'],
+  ['続くコメントの中で取り込んだファイルでは、ifdef を処理しない', 'remaining_budget -= included_lines.len();', 'remaining_budget -= included_lines.len(); if matches!(state.block_context, BlockContext::InsideComment(_)) { state.block_context = BlockContext::InsideComment(DirectivesInComment::Ignored); }'],
+  ['続くコメントの中の ifdef を処理しない', 'if let Some(attribute_name) = extract_text_between("ifdef::", "[]", &line)', 'if let Some(attribute_name) = extract_text_between("ifdef::", "[]", &line).filter(|_| !matches!(state.block_context, BlockContext::InsideComment(_)))'],
+  ['続くコメントの中の endif を処理しない', 'line == "endif::[]"', 'line == "endif::[]" && !matches!(state.block_context, BlockContext::InsideComment(_))'],
+  ['続くコメントの中の include を、予算から引かない', 'remaining_budget -= included_lines.len();', 'if !matches!(state.block_context, BlockContext::InsideComment(_)) { remaining_budget -= included_lines.len(); }'],
+  ['続くコメントの中で断った include に、印を付けない', 'state.include_exceeded_budget = true;', 'state.include_exceeded_budget |= !matches!(state.block_context, BlockContext::InsideComment(_));'],
+  ['続くコメントの中の :a: を、文書属性の定義と読む', '(InsideComment(_), _) => state', '(InsideComment(DirectivesInComment::Processed), None) if extract_text_between(":", ":", &line).is_some() => parse_line_outside_block(state, line), (InsideComment(_), _) => state'],
   # ifdef と文書属性
-  ['コメントの中でも ifdef を処理する', 'if state.block_context == BlockContext::InsideComment', 'if false'],
+  ['コメントの中でも ifdef を処理する', 'if state.block_context == BlockContext::InsideComment(DirectivesInComment::Ignored)', 'if false'],
   ['endif::[] が、何も閉じない', 'state.open_ifdef_results.pop();', ''],
   ['最も内側の ifdef だけを見る', 'state.open_ifdef_results.contains(&false)', 'state.open_ifdef_results.last() == Some(&false)'],
   ['読み飛ばしている間の ifdef を数えない', 'if let Some(attribute_name) = extract_text_between("ifdef::"', 'if !state.open_ifdef_results.contains(&false) && let Some(attribute_name) = extract_text_between("ifdef::"'],
@@ -36,9 +46,9 @@ MISTAKES_TO_INJECT = [
   ['段落の途中の ---- で、ブロックを始めない', '(InsideParagraph, Some(delimiter)) => start_delimited_block(state, delimiter)', '(InsideParagraph, Some(_)) => append_line_to_last_block(state, line)'],
   ['---- で閉じた後も、ブロックの中にいる扱いにする', '(InsideListing, Some(BlockDelimiter::Listing)) => leave_block(state)', '(InsideListing, Some(BlockDelimiter::Listing)) => state'],
   ['---- のブロックの種類を、段落と答える', '"listing"', '"paragraph"'],
-  ['文書の末尾の空行を捨てない', 'while unread_lines.last().is_some_and(|line| line.is_empty())', 'while false'],
+  ['文書の末尾の空行を捨てない', 'while document_lines.last().is_some_and(|line| line.is_empty())', 'while false'],
   ['空白だけの行も、空行と読む', '(InsideParagraph, None) if line.is_empty()', '(InsideParagraph, None) if line.trim().is_empty()'],
-  ['行の中で続いた空白を、1つにまとめる', 'while let Some(line) = unread_lines.pop() {', 'while let Some(line) = unread_lines.pop().map(|line| line.replace("  ", " ")) {'],
+  ['行の中で続いた空白を、1つにまとめる', 'let line = unread_line.text;', 'let line = unread_line.text.replace("  ", " ");'],
   # 似た行を、状態を動かす行と取り違える
   ['行の途中から始まる ifdef や文書属性も読む', 'line.strip_prefix(prefix)?', 'line.split_once(prefix)?.1'],
   ['---- で始まる行を、すべて ---- と読む', '"----" => Some(BlockDelimiter::Listing)', 'line if line.starts_with("----") => Some(BlockDelimiter::Listing)'],
@@ -56,7 +66,7 @@ MISTAKES_TO_INJECT = [
 
 # 「見つけた」と答えてはいけない変更。この検査の判定が壊れて、答えなかった文書まで数えたり、何でも「見つけた」と答えたりすれば、ここで分かる
 CHANGES_NOT_TO_FIND = [
-  ['t を読むと、答えずに止まる', 'while let Some(line) = unread_lines.pop() {', 'while let Some(line) = unread_lines.pop() { if line == "t" { std::process::exit(1) }'],
+  ['t を読むと、答えずに止まる', 'let line = unread_line.text;', 'let line = unread_line.text; if line == "t" { std::process::exit(1) }'],
   ['何も変えない', '"listing"', '"listing"'],
 ]
 

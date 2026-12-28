@@ -5,7 +5,7 @@ use read_document::read_document;
 use std::cell::Cell;
 use std::collections::HashMap;
 
-const INCLUDE_LINE_BUDGET: usize = 4;
+const INCLUDE_LINE_BUDGET: usize = 8;
 /// わざと予算を効かなくした本体は、自分を取り込むファイルを読み終わらない。この回数で打ち切り、null と答える
 const INCLUDE_COUNT_LIMIT: usize = 100;
 

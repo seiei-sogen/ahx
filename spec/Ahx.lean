@@ -1,6 +1,12 @@
+/-- コメントの中の `ifdef`、`endif`、`include` の扱い。 -/
+inductive DirectivesInComment where
+  | ignored | processed
+  deriving DecidableEq
+
 /-- いま読んでいる行が、どのブロックの中にあるか。 -/
 inductive BlockContext where
-  | outsideBlock | insideParagraph | insideListing | insideComment
+  | outsideBlock | insideParagraph | insideListing
+  | insideComment (directives : DirectivesInComment)
   deriving DecidableEq
 
 inductive BlockDelimiter where
@@ -13,7 +19,6 @@ structure Block where
 structure Document where
   blocks : List Block
   includeExceededBudget : Bool
-  commentContinuedPastIncludedFile : Bool   -- Asciidoctor と比べるための印。本体の答えにはない
 
 /-- まだ読んでいない行。`includeDepth` は、もとの文書の行なら 0 で、`include` を1段たどるごとに1増える。 -/
 structure UnreadLine where
@@ -28,7 +33,6 @@ structure ReadingState where
   blocks : List Block := []            -- 新しいものが先頭
   includeExceededBudget : Bool := false
   previousLineIncludeDepth : Nat := 0
-  commentContinuedPastIncludedFile : Bool := false
 
 /-- `line` が `pre` で始まり `suffix` で終わるなら、間の文字列を返す。間が空なら返さない。 -/
 def extractTextBetween (pre suffix line : String) : Option String :=
@@ -47,7 +51,7 @@ def startBlock (state : ReadingState) (blockContext : BlockContext) (name : Stri
 
 def startDelimitedBlock (state : ReadingState) : BlockDelimiter → ReadingState
   | .listing => startBlock state .insideListing "listing" []
-  | .comment => { state with blockContext := .insideComment }
+  | .comment => { state with blockContext := .insideComment .ignored }
 
 def leaveBlock (state : ReadingState) : ReadingState :=
   { state with blockContext := .outsideBlock }
@@ -72,25 +76,30 @@ def parseBlockLine (state : ReadingState) (line : String) : ReadingState :=
   match state.blockContext, recognizeBlockDelimiter line with
   | .insideListing, some .listing => leaveBlock state
   | .insideListing, _ => appendLineToLastBlock state line
-  | .insideComment, some .comment => leaveBlock state
-  | .insideComment, _ => state
+  | .insideComment _, some .comment => leaveBlock state
+  | .insideComment _, _ => state
   | .insideParagraph, some delimiter => startDelimitedBlock state delimiter
   | .insideParagraph, none =>
     if line = "" then leaveBlock state else appendLineToLastBlock state line
   | .outsideBlock, some delimiter => startDelimitedBlock state delimiter
   | .outsideBlock, none => parseLineOutsideBlock state line
 
+/-- 次の行の深さが前の行より小さければ、取り込んだファイルが終わっている。そのファイルで開いたコメントが
+まだ続いていれば、残りの行では `ifdef`、`endif`、`include` を処理する。 -/
+def resumeDirectivesWhenIncludedFileEnds (state : ReadingState) (includeDepth : Nat) : ReadingState :=
+  let includedFileEnded : Bool := includeDepth < state.previousLineIncludeDepth
+  let state := { state with previousLineIncludeDepth := includeDepth }
+  match includedFileEnded, state.blockContext with
+  | true, .insideComment _ => { state with blockContext := .insideComment .processed }
+  | _, _ => state
+
 /-- リーダー。`remainingBudget` は、`include` でまだ足してよい行数。 -/
 def readLines (readIncludeFile : String → Option (List String)) (remainingBudget : Nat)
     (state : ReadingState) : List UnreadLine → ReadingState
   | [] => state
   | ⟨line, includeDepth⟩ :: unreadLines =>
-    let includedFileEnded := includeDepth < state.previousLineIncludeDepth
-    let state := { state with
-      previousLineIncludeDepth := includeDepth
-      commentContinuedPastIncludedFile := state.commentContinuedPastIncludedFile ||
-        (state.blockContext = .insideComment && includedFileEnded) }
-    if state.blockContext = .insideComment then
+    let state := resumeDirectivesWhenIncludedFileEnds state includeDepth
+    if state.blockContext = .insideComment .ignored then
       readLines readIncludeFile remainingBudget (parseBlockLine state line) unreadLines
     else if let some attributeName := extractTextBetween "ifdef::" "[]" line then
       let attributeIsDefined := state.definedAttributes.contains attributeName
@@ -118,8 +127,7 @@ def readDocument (readIncludeFile : String → Option (List String)) (includeLin
     (documentLines : List String) : Document :=
   let state := readLines readIncludeFile includeLineBudget {}
     ((documentLines.reverse.dropWhile (· = "")).reverse.map (⟨·, 0⟩))
-  { blocks := state.blocks.reverse, includeExceededBudget := state.includeExceededBudget,
-    commentContinuedPastIncludedFile := state.commentContinuedPastIncludedFile }
+  { blocks := state.blocks.reverse, includeExceededBudget := state.includeExceededBudget }
 
 def countBlocksAndLines (blocks : List Block) : Nat := (blocks.map (·.lines.length + 1)).sum
 
@@ -136,7 +144,7 @@ theorem readLines_output_is_bounded (readIncludeFile) (remainingBudget : Nat)
     countBlocksAndLines (readLines readIncludeFile remainingBudget state lines).blocks
       ≤ countBlocksAndLines state.blocks + 2 * (remainingBudget + lines.length) := by
   fun_induction readLines readIncludeFile remainingBudget state lines
-  all_goals grind [parseBlockLine_adds_at_most_two]
+  all_goals grind [parseBlockLine_adds_at_most_two, resumeDirectivesWhenIncludedFileEnds]
 
 /-- 何を `include` しても、ブロックの数とその中の行数の合計は、「予算 + 入力の行数」の2倍を超えない。 -/
 theorem readDocument_output_is_bounded (readIncludeFile) (includeLineBudget : Nat)

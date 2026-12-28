@@ -22,7 +22,7 @@ end
 def find_mismatches(program, documents, model_answers = collect_answers(MODEL_PROGRAM, documents), answers = collect_answers(program, documents))
   documents.zip(model_answers, answers).select do |_, model_answer, answer|
     # 合わせないと決めた違いが起きた文書は、Asciidoctor とは比べない
-    model_answer['answer'] != answer && !(program == ASCIIDOCTOR_PROGRAM && model_answer['intendedDifferencesFromAsciidoctor'].value?(true))
+    model_answer != answer && !(program == ASCIIDOCTOR_PROGRAM && model_answer['includeExceededBudget'])
   end
 end
 

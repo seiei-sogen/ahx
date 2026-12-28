@@ -16,14 +16,12 @@ mismatch_found = [['本体の答え', CORE_PROGRAM, core_answers], ['Asciidoctor
   next if mismatches.empty?
   mismatch_with_fewest_lines = mismatches.min_by { |mismatched_document, *| mismatched_document.values.sum(&:size) }
   document, model_answer, answer = shorten_mismatch program, mismatch_with_fewest_lines
-  puts "  文書: #{JSON.generate document}", "  モデルの答え: #{JSON.generate model_answer['answer']}", "  #{answer_name}: #{JSON.generate answer}"
+  puts "  文書: #{JSON.generate document}", "  モデルの答え: #{JSON.generate model_answer}", "  #{answer_name}: #{JSON.generate answer}"
   true
 end.any?
 
-# 印が広すぎると、比べていない文書が増える。予算の印は答えにも入っているので、ブロックだけを見て数える
-model_answers.first['intendedDifferencesFromAsciidoctor'].each_key do |difference|
-  marked = model_answers.zip(asciidoctor_answers).select { |model_answer, _| model_answer['intendedDifferencesFromAsciidoctor'][difference] }
-  differing_count = marked.count { |model_answer, answer| model_answer['answer']['blocks'] != answer&.fetch('blocks') }
-  puts "#{difference} の印: #{marked.size} 件。うち、ブロックが違う文書: #{differing_count} 件"
-end
+# 印が広すぎると、比べていない文書が増える。Asciidoctor の印はいつも false なので、ブロックだけを見て数える
+marked = model_answers.zip(asciidoctor_answers).select { |model_answer, _| model_answer['includeExceededBudget'] }
+differing_count = marked.count { |model_answer, asciidoctor_answer| model_answer['blocks'] != asciidoctor_answer&.fetch('blocks') }
+puts "includeExceededBudget の印: #{marked.size} 件。うち、ブロックが違う文書: #{differing_count} 件"
 exit !mismatch_found
