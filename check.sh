@@ -8,7 +8,7 @@ lake build --wfail            # sorry を見つける。example の中のもの�
 lake env lean Check.lean      # 定理の sorry、axiom、native_decide を見つける
 
 cd ../core
-blood lint
+cargo clippy -q --locked -- -D warnings
 
 cd ..
 sh compare.sh

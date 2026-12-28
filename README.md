@@ -1,19 +1,19 @@
 # ahx
 
-AsciiDoc の文書を HTML に変換するプログラム。[Asciidoctor](https://asciidoctor.org/)(Ruby 製)と同じ結果を出すことを目標に、本体を [Blood](https://github.com/anomalyco/blood) で、動作の仕様と証明を [Lean 4](https://lean-lang.org/) で書く。
+AsciiDoc の文書を HTML に変換するプログラム。[Asciidoctor](https://asciidoctor.org/)(Ruby 製)と同じ結果を出すことを目標に、本体を [Rust](https://www.rust-lang.org/) で、動作の仕様と証明を [Lean 4](https://lean-lang.org/) で書く。
 
-> **計画段階。** 動くのは、リーダーの小さな試作だけである。この README の前半は計画、後半はその試作を手元で動かす [walkthrough](#walkthrough) である。本文の数値と動作は、2026年12月に Blood 0.0.22、Lean 4.35.0、Asciidoctor 2.0.26 で確かめた。
+> **計画段階。** 動くのは、リーダーの小さな試作だけである。この README の前半は計画、後半はその試作を手元で動かす [walkthrough](#walkthrough) である。本文の数値と動作は、2026年12月に Rust 1.100.1、Lean 4.35.0、Asciidoctor 2.0.26 で確かめた。
 
 ## 進め方
 
-Blood のコードを Lean で直接証明する手段は、いまのところない。そこで、認可エンジン [Cedar](https://github.com/cedar-policy/cedar-spec) の開発で使われている方法を借りる。間違えやすい部分だけを Lean でも小さく書き(以下「モデル」と呼ぶ)、定理はモデルについて証明する。そのうえで、モデルと Blood の本体に同じ文書を大量に読ませ、答えが一致することを確かめる。
+Rust のコードを Lean で直接証明する道具(Aeneas など)は、ahx に使えるかをまだ試していない。そこで、認可エンジン [Cedar](https://github.com/cedar-policy/cedar-spec) の開発で使われている方法を借りる。間違えやすい部分だけを Lean でも小さく書き(以下「モデル」と呼ぶ)、定理はモデルについて証明する。そのうえで、モデルと Rust の本体に同じ文書を大量に読ませ、答えが一致することを確かめる。
 
 モデルが AsciiDoc を誤解していると、定理が通り、本体と一致していても、結果は間違っている。だから Asciidoctor とも比べる。
 
 | 確かめ方 | 見つかる間違い | 見逃す間違い |
 |---|---|---|
 | モデルの定理 | 処理が終わらない、出力が膨れ上がる、エスケープが漏れる | 本体の間違い、AsciiDoc の誤解 |
-| モデルと Blood の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
+| モデルと本体の比較 | 本体の間違い | モデルと本体に共通する誤解、比べていない文書での間違い |
 | モデルと Asciidoctor の比較 | AsciiDoc の誤解 | 比べていない文書での誤解 |
 
 [`check.sh`](check.sh) が、この3つをまとめて動かす。ほかに、Lean の版、証明の穴(`sorry` など)、本体の lint も調べ、最後に、本体にわざと入れた間違いを比較が見つけるかを確かめる。どれか1つでも失敗すれば、そこで止まる。GitHub Actions は、push と PR のたびに `check.sh` を動かし、続けて [`walkthrough.rb`](walkthrough.rb) で、下の [walkthrough](#walkthrough) の出力が記載のとおりかを見る。
@@ -24,8 +24,9 @@ Blood のコードを Lean で直接証明する手段は、いまのところ�
 |---|---|---|
 | 上の方法 | モデル。本体とは大量の比較で結ぶ | 採用 |
 | [code-proof](https://github.com/facebookresearch/code-proof) の breeze | 選んだ数個の関数。AI エージェントが Lean に書き写して証明する | 補助。エスケープのような小さな関数のバグ探しに使う |
-| code-proof の flight | 本体のコードそのもの。機械的に Lean に翻訳して証明する | 見送り。同梱の15言語に Blood はなく、変化の速い言語の意味論を自分で書いて保守することになる |
-| code-proof の cert、Kani、Verus、Aeneas | C または Rust のプログラム | 使えない。cert は C 専用、ほかの3つは Rust 専用である |
+| code-proof の flight | 本体のコードそのもの。機械的に Lean に翻訳して証明する | 見送り。同梱の15言語に Rust があるかは、まだ確かめていない。なければ、意味論を自分で書いて保守することになる |
+| Aeneas、Kani、Verus | Rust のプログラム | 候補。本体を Rust に替えたので選べるようになった。文字列や `HashSet` を使う ahx のコードを扱えるかは、まだ試していない |
+| code-proof の cert | C のプログラム | 使えない。C 専用である |
 
 ## Asciidoctor に合わせるところ、合わせないところ
 
@@ -96,8 +97,8 @@ ahx の規則は「上の行で定義した文書属性はどこからでも見�
 | HTML の木 | 要素と文字列を型で組み立て、最後に一度だけ文字列にする |
 
 ```text
-core/          Blood。リーダーから HTML まで。ファイルにもネットワークにも触れない
-cli/           Blood。コマンドラインと、ファイルの読み書き(段階5で作る)
+core/          Rust。リーダーから HTML まで。ファイルにもネットワークにも触れない
+cli/           Rust。コマンドラインと、ファイルの読み書き(段階5で作る)
 spec/          Lean。モデルと定理
 reference.rb   Ruby。同じ文書を Asciidoctor に渡す
 compare.sh     3つに同じ文書を読ませ、答えを比べる
@@ -107,7 +108,7 @@ setup.sh       Linux(x86_64)に道具を入れる
 walkthrough.rb この README の walkthrough を動かし、出力が記載のとおりかを見る
 ```
 
-モデルを書くのは、リーダー、インライン、HTML の3つに限る。リーダーの動作は行がどのブロックの中にあるかで変わるので、ブロックの始まりと終わりの規則はリーダーのモデルに含める。残りは Blood と Asciidoctor を直接比べる。
+モデルを書くのは、リーダー、インライン、HTML の3つに限る。リーダーの動作は行がどのブロックの中にあるかで変わるので、ブロックの始まりと終わりの規則はリーダーのモデルに含める。残りは本体と Asciidoctor を直接比べる。
 
 ### リーダーとブロックは同じ状態を見る
 
@@ -120,7 +121,7 @@ walkthrough.rb この README の walkthrough を動かし、出力が記載の�
 | `----`(コードなどの表示)の中 | 効く | 本文 |
 | `////`(コメント)の中 | 効かない | 無視される |
 
-そこで両者の状態を1つにまとめ、「状態と1行を受け取って次の状態を返す」関数で、文書を先頭から畳み込む。この形なら Lean でも Blood でもほぼ同じに書け、証明もしやすい。
+そこで両者の状態を1つにまとめ、「状態と1行を受け取って次の状態を返す」関数で、文書を先頭から畳み込む。この形なら Lean でも Rust でもほぼ同じに書け、証明もしやすい。
 
 取り込んだファイルの中で `ifdef` や `include` が効くのは、Asciidoctor と同じく、拡張子が `.adoc`、`.asciidoc`、`.asc`、`.ad`、`.txt` のときだけにする。ソースコードなどは、書かれたとおりに入る。
 
@@ -153,12 +154,12 @@ include::self.adoc[]
 
 証明では、生の HTML を含まない木について、書き出した文字列をタグ1つ、文字1つの単位(字句)に読み直すと、もとの木から作った字句の列に戻ることを示す。戻るなら、本文や HTML の属性値がタグに化けることはない。
 
-### Blood で書くうえでの決めごと
+### Rust で書くうえでの決めごと
 
-- **版を固定する。** Blood は [1.0 まで互換性を保たない](https://github.com/anomalyco/blood#readme)と明言している。`package.blood` の `toolchain` で 0.0.22 に固定し、更新は独立した作業にする。本体を書き直すことになっても、Lean のモデルと比較用の文書は残る。
-- **文法規則は1つずつ関数にする。** Blood の[クロージャは引数の位置に直接書くことしかできない](https://github.com/anomalyco/blood/blob/v0.0.22/docs/guide/language.md)ので、小さなパーサーを値として組み合わせるライブラリ(パーサーコンビネータ)は作れない。
-- **HTML の型は自作する。** 開発版にある `pkg/html` は、0.0.22 には含まれていない。
-- **`requires` と `ensures` を証明の代わりにしない。** これは実行時の検査で、違反した入力が来たときに停止するだけである。
+2026年12月28日に、本体を Blood から Rust に替えた(所有者の判断)。Blood は最初のコミットから3週間たたない言語で、1.0 まで互換性を保たないと明言している。Rust は安定していて、Rust 専用の証明の道具も試せる。Zig も 1.0 の前で、構造体のフィールドを非公開にできないので選ばなかった。
+
+- **版を固定する。** [`core/rust-toolchain.toml`](core/rust-toolchain.toml) と `core/Cargo.lock` で固定し、更新は独立した作業にする。新しい版の clippy が警告を増やしても、関係のない PR の CI は失敗しない。
+- **生の HTML の型は、フィールドを非公開にする。** [作れる場所を4つに絞る](#生の-html-は別の型にする)決まりを、コンパイラに確かめさせる。
 
 ## 段階
 
@@ -182,7 +183,6 @@ include::self.adoc[]
 - [asciidoc-preprocessor](https://github.com/ggrossetie/asciidoc-preprocessor)(JavaScript)。Asciidoctor と動作を比べた108例がある。段階1で比べる文書の下敷きにする。
 - [acdc](https://github.com/nlopes/acdc)(Rust)。文法を PEG で書き、`include` の総量にも上限を設けている。
 - [asciidoc-parser](https://github.com/asciidoc-rs/asciidoc-parser)(Rust)。article の文法を一通り実装している。
-- [`pkg/md`](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/md)(Blood)。Blood に付属する Markdown パーサーで、コードの組み立て方の手本にする。
 
 ## 次にやること
 
@@ -206,18 +206,11 @@ include::self.adoc[]
 
 ### 0. 用意する
 
-- Blood 0.0.22(macOS 15 以降の Apple Silicon、または Linux。Clang 16 以降が必要)
-
-  ```sh
-  curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.sh
-  sh install.sh --version 0.0.22
-  export PATH="$HOME/.blood/bin:$PATH"
-  ```
-
+- Rust。[rustup](https://rustup.rs/) を入れておけば、必要な版が自動で入る。
 - Lean 4。[elan](https://github.com/leanprover/elan) を入れておけば、必要な版が自動で入る。
 - Asciidoctor 2.0.26。`gem install asciidoctor -v 2.0.26` で入る。
 
-Linux(x86_64)では、zstd があれば、`sh setup.sh` が3つをまとめて入れる。その後、`~/.blood/bin` と `~/lean/bin` を `PATH` に加える。
+Linux(x86_64)では、rustup と zstd があれば、`sh setup.sh` が3つをまとめて入れる。その後、`~/lean/bin` を `PATH` に加える。
 
 以下のコマンドは、このリポジトリのディレクトリで実行する。
 
@@ -265,9 +258,9 @@ info: Ahx.lean:97:0: 'parse_size' depends on axioms: [propext, Classical.choice,
 
 ### 3. 本体を読む
 
-本体は [`core/reader.blood`](core/reader.blood) にある。関数の名前と場合分けは、モデルにそろえてある。
+本体は [`core/src/reader.rs`](core/src/reader.rs) にある。関数の名前と場合分けは、モデルにそろえてある。
 
-`Files` は、`include` 先の読み方を外から渡すための service である。`needs { Files }` と書いた関数は、呼び出し側が実装を渡さなければコンパイルできない。比較では固定の表を渡し([`core/main.blood`](core/main.blood))、段階5ではファイルを読む実装を渡す。
+`parse` は、`include` 先を読む関数を、引数 `files` で受け取る。比較では固定の表を渡し([`core/src/main.rs`](core/src/main.rs))、段階5ではファイルを読む関数を渡す。
 
 ### 4. 3つを突き合わせる
 
@@ -284,7 +277,7 @@ sh compare.sh
 最後に、次の3行が出る。
 
 ```text
-lean と blood の食い違い: 0 件
+lean と rust の食い違い: 0 件
 lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
 ```
@@ -293,15 +286,15 @@ lean と ruby の食い違い: 0 件
 
 ### 5. わざと間違える
 
-**本体だけの間違い。** 予算を引き忘れたことにする。`core/reader.blood` から `left -= body.len()` の行を消して比べる。
+**本体だけの間違い。** 予算を引き忘れたことにする。`core/src/reader.rs` から `left -= body.len()` の行を消して比べる。
 
 ```sh
-sed -i.bak '/left -= body.len()/d' core/reader.blood
+sed -i.bak '/left -= body.len()/d' core/src/reader.rs
 sh compare.sh || echo "終了コード $?"
 ```
 
 ```text
-lean と blood の食い違い: 5317 件
+lean と rust の食い違い: 5317 件
 ["include::x.adoc[]","include::x.adoc[]"]	{"blocks":[{"lines":["t","include::x.adoc[]"],"name":"paragraph"}],"over":true}	{"blocks":[{"lines":["t",":a:","t"],"name":"paragraph"}],"over":false}
 lean と ruby の食い違い: 0 件
 予算を超え、ruby と比べなかった文書: 5317 件
@@ -313,14 +306,14 @@ lean と ruby の食い違い: 0 件
 **モデルと本体に共通の誤解。** 消した行を戻す。次に「`----` は段落の途中でもブロックを始める」という規則を知らなかったことにして、両方を書き換え、もう一度比べる。
 
 ```sh
-mv core/reader.blood.bak core/reader.blood
+mv core/src/reader.rs.bak core/src/reader.rs
 sed -i.bak 's/(st.fence l).getD (st.push l)/st.push l/' spec/Ahx.lean
-sed -i.bak 's/else if !st.fence(l) { st.push(l) }/else { st.push(l) }/' core/reader.blood
+sed -i.bak 's/if !self.fence(&l)/if true/' core/src/reader.rs
 sh compare.sh || echo "終了コード $?"
 ```
 
 ```text
-lean と blood の食い違い: 0 件
+lean と rust の食い違い: 0 件
 lean と ruby の食い違い: 12440 件
 ["t","----"]	{"blocks":[{"lines":["t","----"],"name":"paragraph"}],"over":false}	{"blocks":[{"lines":["t"],"name":"paragraph"},{"lines":[],"name":"listing"}],"over":false}
 予算を超え、ruby と比べなかった文書: 5845 件
@@ -331,7 +324,7 @@ lean と ruby の食い違い: 12440 件
 
 ```sh
 mv spec/Ahx.lean.bak spec/Ahx.lean
-mv core/reader.blood.bak core/reader.blood
+mv core/src/reader.rs.bak core/src/reader.rs
 ```
 
 **比べる行の不足。** 比較に使う行が足りなければ、間違いは見つからない。その不足も、わざと間違えることで見つけられる。本体に13種類の間違いを1つずつ入れて試したところ、行の一覧に `ifdef::b[]` がないと、「最も内側の `ifdef` だけを見る」という間違いを見逃した。この行を加えると、13種類すべてで食い違いが出た。この13種類は [`mutants.rb`](mutants.rb) に並べてあり、`check.sh` が毎回1つずつ入れて確かめる。

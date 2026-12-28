@@ -17,6 +17,6 @@ Dir.mktmpdir do |dir|
     end
   end
   # 手順5の最後は何も表示しないので、ソースが元に戻ったかを直接見る
-  %w[core spec].each { |src| system 'diff', '-r', '-x', '.*', src, "#{dir}/#{src}" or wrong = true }
+  %w[core spec].each { |src| system 'diff', '-r', '-x', '.*', '-x', 'target', src, "#{dir}/#{src}" or wrong = true }
 end
 exit !wrong
