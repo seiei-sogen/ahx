@@ -1,0 +1,127 @@
+{
+  "issue": 1,
+  "date": "2026-12-28",
+  "base_commit": "a8200c56bd613f516f4e445dd5aa5bffc85a4c91b705c9847f4af8c983c83880",
+  "subject": {
+    "theme": "Asciidoctor 2.0.26 と結果を変える所を所有者が決め、その答えを README と、後の issue に書く。",
+    "kind": "調べるだけ。所有者に判断を求める issue なので、選択肢ごとの費用と影響を、動かして確かめる",
+    "scope": [
+      "問い1。証明のための3つ(出力の大きさ、生の HTML、タグの入れ子)を、Asciidoctor と変えるか",
+      "問い2。文書属性の定義が見える順序を、Asciidoctor に合わせるか",
+      "推奨を、敵対的なレビューに2回かける(所有者の指示、2026-12-28)",
+      "答えに合わせて、issue と README を直す"
+    ],
+    "out_of_scope": [
+      "モデル、本体、定理、比較を変えること。1行も変えない",
+      "答えのとおりに動かすこと。段階1は #3、#5、#6、#7、段階2から先は README の「段階」と、計画の「判断」の表のとおりに進める"
+    ]
+  },
+  "how": {
+    "current": [
+      {
+        "what": "ブロックの先読み(Asciidoctor)",
+        "where": "parser.rb の build_block と reader.rb の read_lines_until。ブロックの行を終わりまで読んでから、その行を新しい Reader に渡し、中を解釈する",
+        "limit": "先読みのときに `ifdef` と `include` を処理するので、中にある `:a:` は、まだ定義されていない"
+      },
+      {
+        "what": "本文の `{a}`(Asciidoctor)",
+        "where": "document.rb の parse が、最後に restore_attributes を呼んで、ヘッダーを読み終えた時点の値に戻す。abstract_block.rb の convert が、ブロックを変換する前に playback_attributes を呼び、そのブロックに付いた attribute_entries を入れ直す",
+        "limit": "attribute_entries は、定義の次に作られたブロックに付く。次のブロックがないまま外側のブロックか項目が終わるか、次が `[comment]` なら、どこにも残らない"
+      },
+      {
+        "what": "見出し、`image::` のパス、`[…]` の行(Asciidoctor)",
+        "where": "parser.rb。`image::` のパスと `[…]` の行は、読んだ時点で sub_attributes を通す。見出しとブロックの題名は、id が付くときは、id を登録する所で変換する",
+        "limit": "本文と違い、その時点の値を使う。id が付かない見出しと題名は、HTML にするときに変換するので、本文と同じ値を使う。目次や title 要素に先に出る見出しは、そこの値になる。文書の題名は、ヘッダーを読み終えてから置き換える"
+      },
+      {
+        "what": "文書属性の値(Asciidoctor)",
+        "where": "parser.rb の store_attribute と、document.rb の set_attribute、apply_attribute_value_subs。値を保存する前に、`<`、`>`、`&` を置き換え、`{…}` を展開する",
+        "limit": "展開した中身は、もう一度は置き換えない。`{lt}` から入った `<` は、`<` のまま残る"
+      },
+      {
+        "what": "大きさ(Asciidoctor)",
+        "where": "reader.rb の preprocess_include_directive。取り込みの深さを、max-include-depth(既定は64)と比べる",
+        "limit": "深さしか数えない。文書属性の展開、表のセルの繰り返し、目次、相互参照には、上限がない"
+      },
+      {
+        "what": "ahx の試作",
+        "where": "spec/Ahx.lean の readLines と、core/src/read_document.rs。include を行数の予算で止める。文書属性に値はない",
+        "limit": "リストと区切りブロックを読まないので、読む順序の違いは、取り込んだファイルから続くコメントのほかには表れない"
+      }
+    ],
+    "changes": {
+      "model": "変えない",
+      "body": "変えない",
+      "comparison": "変えない",
+      "documents": "README の「Asciidoctor に合わせるところ、合わせないところ」「設計」「段階」「次にやること」と、issue #1、#3、#5、#6、#7、#14 の本文"
+    }
+  },
+  "why": [
+    {
+      "fact": "合わせない所の表は、エージェントの案として README に入った。所有者は決めていなかった",
+      "source": "PR #11(90a7e30)の README、issue #1"
+    },
+    {
+      "fact": "前の issue #1 は「1A 2A」を推していた。理由は、利用者への影響が小さいという見込みだった。B については「モデルと定理は作り直しになる」と書き、試作していないことも書いていた",
+      "source": "2026年12月28日に更新する前の issue #1"
+    },
+    {
+      "fact": "影響が小さいという根拠は、Asciidoctor 自身のドキュメント100個だった。この100個に、`ifdef`、`ifndef`、`ifeval` の行は1行しかない",
+      "source": "更新する前の README と issue #1。行の数は、シンボリックリンクの先も含めて数えた"
+    },
+    {
+      "fact": "#3、#5、#6 の本文は、答えが案のとおりになるものとして書かれていた",
+      "source": "2026年12月28日に直す前の、issue #3、#5、#6"
+    },
+    {
+      "fact": "公式の仕様の最初の版が承認されるまでは、Asciidoctor の動作が言語の定義とされている",
+      "source": "https://projects.eclipse.org/projects/asciidoc.asciidoc-lang"
+    },
+    {
+      "fact": "作業部会には、いまの動作に近い読み方と、ブロックの中の定義が次の行の `ifdef` からも見える読み方の、両方が提案されている",
+      "source": "https://github.com/ggrossetie/asciidoc-preprocessor/blob/main/SPEC.md の付録 B。議論そのものは、置き場所に届かず読んでいない"
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "3組の値を、見出し、表、画像を読むモデルと、Rust の本体に入れても、Asciidoctor と一致するか",
+      "next_check": "段階2で、比べる文書に、ブロックとリストの中の定義を足して比べる"
+    },
+    {
+      "question": "カウンターと `{set:…}` のすぐ後の条件の行を、1行ずつ読む形で、Asciidoctor と同じに読めるか",
+      "next_check": "段階2で試作し、計画の「判断」にある `image::{counter:n}.png[]` の文書を読ませる"
+    },
+    {
+      "question": "カウンターや脚注があって、写しごとに中身が変わるセルの繰り返しを、どう持つか",
+      "next_check": "段階2で試作し、`3*|{counter:n}` と `100000*|x` の両方を読ませる"
+    },
+    {
+      "question": "`[[id,文字]]` の文字を、書く所ごとに、どう置き換えるか",
+      "next_check": "段階2で、見出し、項目、セル、説明リストの先頭と途中に `[[i,{a}]]` を書き、`<<i>>` に出る文字を見る"
+    },
+    {
+      "question": "`====` や `....` を閉じない文書の警告を、どこに出すか。足す警告は、どの行を指すか",
+      "next_check": "段階2で案を作る。Asciidoctor と変えるなら、所有者に聞く"
+    },
+    {
+      "question": "`a|` と同じ行の `include` が、相対パスを違う場所から探す動作に、合わせるか",
+      "next_check": "段階2で、外側のブロックの中の、表より前に `include` がある文書を読ませる"
+    },
+    {
+      "question": "タグを閉じて開き直す形を、インラインを読むところから作れるか",
+      "next_check": "段階3で、記号を並べた短い文字列を総当たりにし、ブラウザの DOM を比べる"
+    },
+    {
+      "question": "脚注、代替テキスト、索引語の中で強調を閉じたとき、入れ子を保ったまま、どこまでを太字にするか",
+      "next_check": "段階3で、太字を終える所を替えて試作し、画面に出る違いを比べてから決める"
+    },
+    {
+      "question": "Vulkan の仕様書で、ビルドのときに作られるファイルも取り込むと、1億文字に収まるか",
+      "next_check": "Vulkan-Docs をビルドしてから、取り込む量と HTML の文字数を数える"
+    },
+    {
+      "question": "公式の仕様は、どちらの読み方になるか",
+      "next_check": "https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang の議論を読む。クラウドの環境からは届かない"
+    }
+  ]
+}
